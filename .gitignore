@@ -1,0 +1,34 @@
+# JetBrains IDEs
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Scala & sbt
+target/
+project/project/
+project/target/
+.cache/
+.history/
+.lib/
+.scala_dependencies
+.sbt-launch-lib.bash
+.sbt-bits/
+sbt.sh
+sbt-launch.jar
+.bsp/
+.metals/
+.ammonite/
+.bloop/
+
+# OS-specific
+.DS_Store
+
+# Coding Agents
+.junie/memory/
+.junie/skills/
+.agents/
+.qwen/
+
+publish.sbt
