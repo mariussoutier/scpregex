@@ -16,7 +16,12 @@ A human-readable, programmable regular expression library for Scala. Ported from
 
 ## Installation
 
-Add the following to your `build.sbt`: TODO
+Add the following to your `build.sbt`:
+
+```scala
+resolvers += "Codeberg Maven" at "https://codeberg.org/api/packages/mariussoutier/maven"
+libraryDependencies += "org.codeberg.mariussoutier" %% "scpregex" % "1.0.0"
+```
 
 ## Quick Start
 
