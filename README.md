@@ -30,9 +30,9 @@ import com.mariussoutier.scpregex.core._
 import com.mariussoutier.scpregex.core.Pregex._
 
 // Define a pattern for an email address
-val user = (AnyLetter() | AnyDigit() | AnyFrom("._%+-")).oneOrMore
-val domain = (AnyLetter() | AnyDigit() | AnyFrom(".-")).oneOrMore
-val tld = AnyLetter().atLeast(2)
+val user = (AnyLetter | AnyDigit | AnyFrom("._%+-")).oneOrMore
+val domain = (AnyLetter | AnyDigit | AnyFrom(".-")).oneOrMore
+val tld = AnyLetter.atLeast(2)
 
 val emailPattern = user + "@" + domain + "." + tld
 
@@ -51,15 +51,15 @@ The library provides classes that correspond to standard regex tokens.
 
 | Class | Regex | Description |
 |-------|-------|-------------|
-| `AnyDigit()` | `\d` | Any numeric character |
-| `AnyLetter()` | `[a-zA-Z]` | Any alphabetic character |
-| `AnyLowercaseLetter()` | `[a-z]` | Any lowercase letter |
-| `AnyUppercaseLetter()` | `[A-Z]` | Any uppercase letter |
-| `AnyWhitespace()` | `\s` | Any whitespace character |
+| `AnyDigit` | `\d` | Any numeric character |
+| `AnyLetter` | `[a-zA-Z]` | Any alphabetic character |
+| `AnyLowercaseLetter` | `[a-z]` | Any lowercase letter |
+| `AnyUppercaseLetter` | `[A-Z]` | Any uppercase letter |
+| `AnyWhitespace` | `\s` | Any whitespace character |
 | `AnyFrom("abc")` | `[abc]` | Any character from the provided string |
-| `Any()` | `.` | Any character (except newline) |
+| `Any` | `.` | Any character (except newline) |
 
-Most character classes have a negated version (e.g., `AnyButDigit()`, `AnyButWhitespace()`).
+Most character classes have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`).
 
 #### Quantifiers
 
@@ -70,14 +70,14 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.zeroOrMore`: `*` (0 or more)
 - `pattern.exactly(n)`: `{n}`
 - `pattern.atLeast(n)`: `{n,}`
-- `pattern.atMost(n)`: `{,n}`
+- `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
 
 #### Assertions
 
-- `MatchStart()`: `^`
-- `MatchEnd()`: `$`
-- `WordBoundary()`: `\b`
+- `MatchStart`: `^`
+- `MatchEnd`: `$`
+- `WordBoundary`: `\b`
 - `pattern.followedBy(assertion)`: `(?=...)` (Positive Lookahead)
 - `pattern.notFollowedBy(assertion)`: `(?!...)` (Negative Lookahead)
 - `pattern.precededBy(assertion)`: `(?<=...)` (Positive Lookbehind)
@@ -107,7 +107,7 @@ The `Pregex` trait provides several methods for interacting with text:
 - `replace(text: String, replacement: String): String`: Replaces all occurrences of the pattern.
 - `matches(text: String): Boolean`: Returns true if the entire text matches the pattern.
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
-- `getPattern: String`: Returns the underlying regex string.
+- `regex: String`: Returns the underlying regex string.
 
 ## Meta Patterns
 
