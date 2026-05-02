@@ -10,7 +10,7 @@ A human-readable, programmable regular expression library for Scala. Ported from
 
 - **Human-Readable API**: Use English-like names for regex components instead of cryptic symbols.
 - **Type-Safe**: Leverage Scala's type system to build patterns.
-- **Composable**: Easily combine small patterns into larger ones using operators.
+- **Composable**: Combine small patterns into larger ones using operators.
 - **Cross-Compiled**: Supports Scala 2.13 and Scala 3.3+ (LTS).
 - **No Dependencies**: Built on top of the standard `java.util.regex` engine.
 
@@ -115,7 +115,12 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 
 - `IPv4()`: Matches an IPv4 address.
 - `HttpUrl()`: Matches a web URL.
-- and more...
+- Email
+- HexColor
+- Date
+- Time
+- Uuid
+- and more to come...
 
 ## License
 

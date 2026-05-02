@@ -92,6 +92,12 @@ case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
   }
 }
 
+/*
+ Might consider a different name to avoid clashes with scala.util.Either. Candidates:
+ - Or (already used in "oneOrMore" etc.)
+ - EitherOr
+ - Alternative
+ */
 case class Either(patterns: Pregex*) extends Pregex {
   override def regex: String = {
     if (patterns.isEmpty) ""
