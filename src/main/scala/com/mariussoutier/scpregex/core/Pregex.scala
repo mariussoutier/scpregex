@@ -72,6 +72,15 @@ trait Pregex {
     if (matcher.find()) Some(matcher.group()) else None
   }
 
+  def unapplySeq(text: String): Option[List[String]] = {
+    val matcher = compiledPattern.matcher(text)
+    if (matcher.matches()) {
+      Some((1 to matcher.groupCount()).map(i => matcher.group(i)).toList)
+    } else {
+      None
+    }
+  }
+
   override def toString: String = regex
 }
 
@@ -108,6 +117,8 @@ case class Either(patterns: Pregex*) extends Pregex {
 
 object Pregex {
   def apply(pattern: String): Pregex = Literal(pattern)
+
+  def unapply(p: Pregex): Option[String] = Some(p.regex)
 
   import scala.language.implicitConversions
 

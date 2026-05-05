@@ -109,6 +109,50 @@ The `Pregex` trait provides several methods for interacting with text:
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
 - `regex: String`: Returns the underlying regex string.
 
+### Pattern Matching
+
+`scpregex` integrates seamlessly with Scala's pattern matching.
+
+#### Extracting from Strings
+
+You can use any `Pregex` instance as an extractor to parse strings and extract capturing groups:
+
+```scala
+val loginPattern = Capture(AnyWordChar.oneOrMore) + ":" + Capture(AnyDigit.oneOrMore)
+
+"myusername:1234" match {
+  case loginPattern(user, password) => 
+    println(s"User $user logged in with password $password")
+  case _ => 
+    println("Invalid login format")
+}
+```
+
+> **Note:** When used as an extractor, the pattern must match the **entire** string (similar to Scala's built-in `Regex`).
+
+#### Deconstructing Patterns
+
+You can also pattern match on a `Pregex` instance itself to retrieve its underlying regex string:
+
+```scala
+val p = AnyDigit.oneOrMore
+p match {
+  case Pregex(re) => println(s"The regex is $re")
+}
+```
+
+#### DSL Tip: Avoid `String + Pregex`
+
+Due to how Scala handles string concatenation, using `+` starting with a `String` might result in standard string concatenation instead of building a `Pregex`. Always ensure the first element is a `Pregex`:
+
+```scala
+// Potentially problematic
+val p1 = ":" + Capture(AnyDigit) 
+
+// Safe
+val p2 = Pregex(":") + Capture(AnyDigit)
+```
+
 ## Meta Patterns
 
 The library includes some pre-defined patterns in `com.mariussoutier.scpregex.meta.Essentials`:
