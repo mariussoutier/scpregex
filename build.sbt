@@ -5,7 +5,7 @@ lazy val root = (project in file("."))
   .settings(
     name := "scpregex",
     organization := "com.mariussoutier",
-    version := "1.0.1",
+    version := "1.1.0",
     crossScalaVersions := Seq(scala213, scala3),
     scalaVersion := scala3,
     libraryDependencies ++= Seq(
