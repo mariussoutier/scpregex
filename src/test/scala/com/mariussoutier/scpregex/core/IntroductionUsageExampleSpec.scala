@@ -19,7 +19,7 @@ class IntroductionUsageExampleSpec extends AnyFlatSpec with Matchers {
       (AnyLetter | AnyDigit | AnyFrom("-.")).atLeastAtMost(1, 61) + 
       (AnyLetter | AnyDigit)
     ).capture
-    val tld = Pregex(".") + Either(Literal("com"), Literal("org"))
+    val tld = Pregex(".") + Choice(Literal("com"), Literal("org"))
     val url = httpProtocol + www + domainName + tld
 
     val ipOctet = AnyDigit.atLeastAtMost(1, 3)

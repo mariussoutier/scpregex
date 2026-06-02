@@ -15,7 +15,7 @@ object Essentials {
     val www = Optional(Pregex("www."))
     val alphanum = AnyLetter | AnyDigit
     val domainName = alphanum + (alphanum | AnyFrom("-.")).atLeastAtMost(1, 61) + alphanum
-    val tld = Pregex(".") + Either("com", "org", "net", "edu", "gov", "io")
+    val tld = Pregex(".") + Choice("com", "org", "net", "edu", "gov", "io")
     
     val domainPattern = if (captureDomain) Capture(domainName) else domainName
     val pattern = httpProtocol + www + domainPattern + tld

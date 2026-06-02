@@ -10,8 +10,8 @@ trait Pregex {
     case _ => Concatenate(this, other)
   }
   def +(other: String): Pregex = if (other.isEmpty) this else this + Literal(other)
-  def |(other: Pregex): Pregex = Either(this, other)
-  def |(other: String): Pregex = if (other.isEmpty) this else Either(this, Literal(other))
+  def |(other: Pregex): Pregex = Choice(this, other)
+  def |(other: String): Pregex = if (other.isEmpty) this else Choice(this, Literal(other))
 
   def optional: Pregex = Optional(this)
   def oneOrMore: Pregex = OneOrMore(this)
@@ -94,20 +94,14 @@ case class Literal(value: String) extends Pregex {
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
   override def regex: String = {
     def wrap(p: Pregex): String = p match {
-      case _: Either => s"(?:${p.regex})"
+      case _: Choice => s"(?:${p.regex})"
       case _ => p.regex
     }
     wrap(left) + wrap(right)
   }
 }
 
-/*
- Might consider a different name to avoid clashes with scala.util.Either. Candidates:
- - Or (already used in "oneOrMore" etc.)
- - EitherOr
- - Alternative
- */
-case class Either(patterns: Pregex*) extends Pregex {
+case class Choice(patterns: Pregex*) extends Pregex {
   override def regex: String = {
     if (patterns.isEmpty) ""
     else if (patterns.size == 1) patterns.head.regex
@@ -119,6 +113,9 @@ object Pregex {
   def apply(pattern: String): Pregex = Literal(pattern)
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
+
+  @deprecated("Use Choice instead to avoid conflicts with scala.util.Either", "1.1.0")
+  def Either(patterns: Pregex*): Choice = Choice(patterns: _*)
 
   import scala.language.implicitConversions
 

@@ -25,10 +25,16 @@ libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.0.1"
 
 ## Quick Start
 
+The main entry point for the library is `com.mariussoutier.scpregex.core.Pregex`. To enable the DSL and implicit conversions (like `String` to `Pregex`), you should import:
+
 ```scala
 import com.mariussoutier.scpregex.core._
 import com.mariussoutier.scpregex.core.Pregex._
+```
 
+### Basic Example
+
+```scala
 // Define a pattern for an email address
 val user = (AnyLetter | AnyDigit | AnyFrom("._%+-")).oneOrMore
 val domain = (AnyLetter | AnyDigit | AnyFrom(".-")).oneOrMore
@@ -41,11 +47,45 @@ val matches = emailPattern.getMatches(text)
 // matches: List("support@example.com")
 ```
 
+## Cheat Sheet (Regex to scpregex)
+
+| Category | Regex | scpregex | Description |
+|----------|-------|----------|-------------|
+| **Basics** | `.` | `Any` | Any character |
+| | `abc` | `Literal("abc")` or `"abc"` | Literal string |
+| | `a\|b` | `a \| b` or `Choice(a, b)` | Alternation (OR) |
+| | `ab` | `a + b` | Concatenation |
+| **Classes** | `\d` / `\D` | `AnyDigit` / `AnyButDigit` | Digits |
+| | `\w` / `\W` | `AnyWordChar` / `AnyButWordChar` | Word characters |
+| | `\s` / `\S` | `AnyWhitespace` / `AnyButWhitespace` | Whitespace |
+| | `[a-z]` | `AnyLowercaseLetter` | Lowercase |
+| | `[A-Z]` | `AnyUppercaseLetter` | Uppercase |
+| | `[a-zA-Z]` | `AnyLetter` | Any letter |
+| | `[abc]` | `AnyFrom("abc")` | Character set |
+| | `[^abc]` | `AnyButFrom("abc")` | Negated set |
+| **Quantifiers** | `?` | `.optional` | 0 or 1 |
+| | `+` | `.oneOrMore` | 1 or more |
+| | `*` | `.zeroOrMore` | 0 or more |
+| | `{n}` | `.exactly(n)` | Exactly n times |
+| | `{n,}` | `.atLeast(n)` | At least n times |
+| | `{n,m}` | `.atLeastAtMost(n, m)` | Between n and m times |
+| **Groups** | `(...)` | `.capture` or `Capture(...)` | Capturing group |
+| | `(?<n>...)` | `.capture("n")` | Named capture |
+| | `(?:...)` | `.group` or `Group(...)` | Non-capturing group |
+| | `\1` | `Backreference(1)` | Backreference |
+| **Assertions**| `^` / `$` | `MatchStart` / `MatchEnd` | Line start/end |
+| | `\A` / `\z` | `InputStart` / `InputEnd` | String start/end |
+| | `\b` / `\B` | `WordBoundary` / `NonWordBoundary` | Word boundaries |
+| | `(?=...)` | `.followedBy(...)` | Positive lookahead |
+| | `(?!...)` | `.notFollowedBy(...)` | Negative lookahead |
+| | `(?<=...)` | `.precededBy(...)` | Positive lookbehind |
+| | `(?<!...)` | `.notPrecededBy(...)` | Negative lookbehind |
+
 ## Documentation
 
 ### Core Concepts
 
-The library provides classes that correspond to standard regex tokens.
+The library provides classes that correspond to standard regex tokens. All core classes are located in `com.mariussoutier.scpregex.core`.
 
 #### Character Classes
 
@@ -109,6 +149,15 @@ The `Pregex` trait provides several methods for interacting with text:
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
 - `regex: String`: Returns the underlying regex string.
 
+#### Native Scala Regex
+
+If you need to use the pattern with other Scala libraries or standard methods that expect a `scala.util.matching.Regex`, you can easily convert it:
+
+```scala
+val p = AnyDigit.oneOrMore
+val scalaRegex: scala.util.matching.Regex = p.regex.r
+```
+
 ### Pattern Matching
 
 `scpregex` integrates seamlessly with Scala's pattern matching.
@@ -165,6 +214,20 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 - Time
 - Uuid
 - and more to come...
+
+## For Coding Agents
+
+If you are an AI agent using this library, please keep the following in mind to avoid common pitfalls:
+
+1. **Avoid Symbol Shadowing:** Some symbols like `Choice` (formerly `Either`) are designed to avoid conflicts with `scala.util.Either`. Prefer using `Choice` or the `|` operator for alternation.
+   - Example: `com.mariussoutier.scpregex.core.Choice("a", "b")`
+2. **Required Imports:** Always include both core imports to enable the DSL:
+   ```scala
+   import com.mariussoutier.scpregex.core._
+   import com.mariussoutier.scpregex.core.Pregex._
+   ```
+3. **Regex Conversion:** To bridge with standard Scala tools, use `.regex.r`.
+4. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
 
 ## License
 

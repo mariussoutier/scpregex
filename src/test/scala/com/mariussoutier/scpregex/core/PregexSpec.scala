@@ -17,9 +17,12 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     pre.getMatches("hello world") shouldBe List("hello world")
   }
 
-  it should "handle either" in {
+  it should "handle choice" in {
     val pre = Pregex("apple") | "orange"
     pre.getMatches("apple banana orange") shouldBe List("apple", "orange")
+    
+    val explicit = Choice("apple", "orange")
+    explicit.getMatches("apple banana orange") shouldBe List("apple", "orange")
   }
 
   it should "handle character classes" in {
