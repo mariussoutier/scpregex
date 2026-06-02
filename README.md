@@ -20,7 +20,7 @@ Add the following to your `build.sbt`:
 
 ```scala
 resolvers += "Codeberg Maven" at "https://codeberg.org/api/packages/mariussoutier/maven"
-libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.0.0"
+libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.0.1"
 ```
 
 ## Quick Start
