@@ -20,7 +20,7 @@ Add the following to your `build.sbt`:
 
 ```scala
 resolvers += "Codeberg Maven" at "https://codeberg.org/api/packages/mariussoutier/maven"
-libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.0.1"
+libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.1.0"
 ```
 
 ## Quick Start
@@ -80,6 +80,13 @@ val matches = emailPattern.getMatches(text)
 | | `(?!...)` | `.notFollowedBy(...)` | Negative lookahead |
 | | `(?<=...)` | `.precededBy(...)` | Positive lookbehind |
 | | `(?<!...)` | `.notPrecededBy(...)` | Negative lookbehind |
+| **Modifiers** | `(?i)...` | `pattern.ignoreCase` | Case-insensitive matching |
+| | `(?m)...` | `pattern.multiline` | Multiline mode |
+| | `(?s)...` | `pattern.dotall` | Dotall mode (single-line) |
+| | `(?u)...` | `pattern.unicodeCase` | Unicode-aware case folding |
+| | `(?x)...` | `pattern.comments` | Comments mode |
+| | `(?U)...` | `pattern.unicodeCharClass` | Unicode character class mode |
+| | `(?d)...` | `pattern.unixLines` | Unix lines mode |
 
 ## Documentation
 
@@ -149,13 +156,59 @@ The `Pregex` trait provides several methods for interacting with text:
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
 - `regex: String`: Returns the underlying regex string.
 
-#### Native Scala Regex
+#### Native Scala Regex & Option Flags
 
-If you need to use the pattern with other Scala libraries or standard methods that expect a `scala.util.matching.Regex`, you can easily convert it:
+You can easily convert any `Pregex` pattern to a standard `scala.util.matching.Regex` or `java.util.regex.Pattern`:
 
 ```scala
 val p = AnyDigit.oneOrMore
-val scalaRegex: scala.util.matching.Regex = p.regex.r
+
+// 1. Convert to Regex verbatim
+val scalaRegex: scala.util.matching.Regex = p.toRegex // or p.r
+
+// 2. Convert to Regex with compile-time Java Pattern flags
+import java.util.regex.Pattern
+val caseInsensitiveRegex = p.toRegex(Pattern.CASE_INSENSITIVE) // or p.r(Pattern.CASE_INSENSITIVE)
+
+// 3. You can also pass multiple flags as varargs (combined automatically under the hood)
+val multiFlagRegex = p.toRegex(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
+
+// 4. Convert to java.util.regex.Pattern with compile-time flags
+val javaPattern = p.toPattern(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
+```
+
+### Regular Expression Flag Modifiers
+
+By default, the core constructor `Pregex(String)` acts as a literal match (quoting all regex metacharacters using `Pattern.quote`). To enable regular expression option flags or write raw metacharacters, you can use the following options:
+
+#### 1. Fluent Modifier Methods
+
+You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood:
+
+- `pattern.ignoreCase`: case-insensitive matching (`(?i)`)
+- `pattern.multiline`: multiline mode (`(?m)`)
+- `pattern.dotall`: dotall mode / single-line (`(?s)`)
+- `pattern.unicodeCase`: Unicode-aware case folding (`(?u)`)
+- `pattern.comments`: comments mode (`(?x)`)
+- `pattern.unicodeCharClass`: Unicode character class mode (`(?U)`)
+- `pattern.unixLines`: Unix lines mode (`(?d)`)
+
+```scala
+// Matches "Account #", "account #", or "ACCOUNT #"
+val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
+```
+
+#### 2. Raw / Escape-Free Constructors
+
+If you want to pass raw metacharacters (like `(?i)`) directly inside a string literal without them being escaped, use the escape-free constructors:
+
+- `RawPregex(value)`
+- `RegexLiteral(value)`
+- `Pregex.raw(value)`
+
+```scala
+// Bypasses safe escaping, allowing inline modifiers directly in the string
+val pattern = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
 ```
 
 ### Pattern Matching

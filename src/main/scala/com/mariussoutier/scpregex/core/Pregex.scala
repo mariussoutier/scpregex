@@ -41,6 +41,41 @@ trait Pregex {
   def backref(index: Int): Pregex = Concatenate(this, Backreference(index))
   def backref(name: String): Pregex = Concatenate(this, NamedBackreference(name))
 
+  def ignoreCase: Pregex = InlineFlag(this, "i")
+  def multiline: Pregex = InlineFlag(this, "m")
+  def dotall: Pregex = InlineFlag(this, "s")
+  def unicodeCase: Pregex = InlineFlag(this, "u")
+  def comments: Pregex = InlineFlag(this, "x")
+  def unicodeCharClass: Pregex = InlineFlag(this, "U")
+  def unixLines: Pregex = InlineFlag(this, "d")
+
+  private def flagsToInline(flags: Int): String = {
+    val sb = new java.lang.StringBuilder
+    if ((flags & Pattern.CASE_INSENSITIVE) != 0) sb.append('i')
+    if ((flags & Pattern.MULTILINE) != 0) sb.append('m')
+    if ((flags & Pattern.DOTALL) != 0) sb.append('s')
+    if ((flags & Pattern.UNICODE_CASE) != 0) sb.append('u')
+    if ((flags & Pattern.COMMENTS) != 0) sb.append('x')
+    if ((flags & Pattern.UNICODE_CHARACTER_CLASS) != 0) sb.append('U')
+    if ((flags & Pattern.UNIX_LINES) != 0) sb.append('d')
+    sb.toString()
+  }
+
+  def toRegex: scala.util.matching.Regex = new scala.util.matching.Regex(regex)
+  def toRegex(flags: Int*): scala.util.matching.Regex = {
+    val combinedFlags = flags.foldLeft(0)(_ | _)
+    val inline = flagsToInline(combinedFlags)
+    if (inline.isEmpty) new scala.util.matching.Regex(regex)
+    else new scala.util.matching.Regex(s"(?$inline)$regex")
+  }
+  def r: scala.util.matching.Regex = toRegex
+  def r(flags: Int*): scala.util.matching.Regex = toRegex(flags: _*)
+
+  def toPattern: java.util.regex.Pattern = compiledPattern
+  def toPattern(flags: Int*): java.util.regex.Pattern = {
+    Pattern.compile(regex, flags.foldLeft(0)(_ | _))
+  }
+
   private lazy val compiledPattern: Pattern = Pattern.compile(regex)
 
   def getMatches(text: String): List[String] = {
@@ -91,6 +126,24 @@ case class Literal(value: String) extends Pregex {
   }
 }
 
+case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
+  override def regex: String = pattern match {
+    case InlineFlag(inner, otherFlags) =>
+      val combined = (otherFlags + flag).distinct
+      s"(?$combined)${inner.regex}"
+    case _ =>
+      s"(?$flag)${pattern.regex}"
+  }
+}
+
+case class RawPregex(value: String) extends Pregex {
+  override def regex: String = value
+}
+
+case class RegexLiteral(value: String) extends Pregex {
+  override def regex: String = value
+}
+
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
   override def regex: String = {
     def wrap(p: Pregex): String = p match {
@@ -111,6 +164,7 @@ case class Choice(patterns: Pregex*) extends Pregex {
 
 object Pregex {
   def apply(pattern: String): Pregex = Literal(pattern)
+  def raw(pattern: String): Pregex = RawPregex(pattern)
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
 

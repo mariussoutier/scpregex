@@ -149,4 +149,89 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     pre.getMatches(text) shouldBe List("https://www.google.com", "http://wikipedia.org")
     pre.getCaptures(text) shouldBe List(List(Some("google")), List(Some("wikipedia")))
   }
+
+  it should "inline flag modifiers using fluent modifier methods (ignoreCase, multiline, dotall)" in {
+    val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
+    pattern.regex shouldBe "(?i)\\Qaccount\\E(?:\\s)*\\Q#\\E"
+    pattern.matches("Account #") shouldBe true
+    pattern.matches("account #") shouldBe true
+    pattern.matches("ACCOUNT #") shouldBe true
+
+    // Nested/chained modifiers with combination optimization
+    val combined = Pregex("account").ignoreCase.multiline
+    combined.regex shouldBe "(?im)\\Qaccount\\E"
+  }
+
+  it should "support dotall, unicodeCase, comments, unicodeCharClass, and unixLines flag modifiers" in {
+    // 1. dotall (?s)
+    val dotallPat = (Pregex("a") + Any + "b").dotall
+    dotallPat.regex shouldBe "(?s)\\Qa\\E.\\Qb\\E"
+    dotallPat.matches("a\nb") shouldBe true
+    (Pregex("a") + Any + "b").matches("a\nb") shouldBe false
+
+    // 2. unicodeCase (?u)
+    val unicodeCasePat = Pregex("ü").ignoreCase.unicodeCase
+    unicodeCasePat.regex shouldBe "(?iu)\\Qü\\E"
+    unicodeCasePat.matches("Ü") shouldBe true
+
+    // 3. comments (?x)
+    val commentsPat = RawPregex("a b").comments
+    commentsPat.regex shouldBe "(?x)a b"
+    commentsPat.matches("ab") shouldBe true // whitespace ' ' is ignored under (?x)
+
+    // 4. unicodeCharClass (?U)
+    val unicodeCharClassPat = AnyWordChar.unicodeCharClass
+    unicodeCharClassPat.regex shouldBe "(?U)\\w"
+    unicodeCharClassPat.matches("á") shouldBe true
+    AnyWordChar.matches("á") shouldBe false
+
+    // 5. unixLines (?d)
+    val unixLinesPat = Pregex("abc").unixLines
+    unixLinesPat.regex shouldBe "(?d)\\Qabc\\E"
+    unixLinesPat.matches("abc") shouldBe true
+  }
+
+
+  it should "allow raw regular expression strings using escape-free constructors (RawPregex, RegexLiteral, Pregex.raw)" in {
+    val rawPat = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
+    rawPat.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    rawPat.matches("Account #") shouldBe true
+    rawPat.matches("account #") shouldBe true
+
+    val litPat = RegexLiteral("(?i)account") + AnyWhitespace.zeroOrMore + "#"
+    litPat.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    litPat.matches("Account #") shouldBe true
+
+    val companionRaw = Pregex.raw("(?i)account") + AnyWhitespace.zeroOrMore + "#"
+    companionRaw.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    companionRaw.matches("Account #") shouldBe true
+  }
+
+  it should "convert to Regex/Pattern with option flags using compilation methods (toRegex, toPattern, r)" in {
+    import java.util.regex.Pattern
+
+    val pattern = Pregex("account") + AnyWhitespace.zeroOrMore + "#"
+    val regex = pattern.toRegex(Pattern.CASE_INSENSITIVE)
+    
+    "Account #1" match {
+      case _ =>
+        regex.findFirstIn("Account #1") shouldBe Some("Account #")
+    }
+
+    // Test passing multiple flags as varargs (without needing bitwise OR operator)
+    val multiFlagRegex = pattern.toRegex(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
+    multiFlagRegex.findFirstIn("Account #1") shouldBe Some("Account #")
+
+    val patternWithCapture = Pregex("account") + AnyWhitespace.zeroOrMore + "#" + Capture(AnyDigit.oneOrMore)
+    val rWithFlags = patternWithCapture.r(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
+    "Account #1" match {
+      case rWithFlags(num) => num shouldBe "1"
+      case _ => fail("Should have matched 'Account #1'")
+    }
+
+    val jPattern = pattern.toPattern(Pattern.CASE_INSENSITIVE, Pattern.COMMENTS)
+    (jPattern.flags() & Pattern.CASE_INSENSITIVE) shouldNot be(0)
+    (jPattern.flags() & Pattern.COMMENTS) shouldNot be(0)
+    jPattern.matcher("Account #").matches() shouldBe true
+  }
 }
