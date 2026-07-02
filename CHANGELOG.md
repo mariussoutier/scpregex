@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.0] - 2026-07-01
+
+### Added
+- **Fluent Inline Flag Modifiers**: Support for fluent modifier methods directly on any `Pregex` instance:
+  - `ignoreCase` (`(?i)`)
+  - `multiline` (`(?m)`)
+  - `dotall` (`(?s)`)
+  - `unicodeCase` (`(?u)`)
+  - `comments` (`(?x)`)
+  - `unicodeCharClass` (`(?U)`)
+  - `unixLines` (`(?d)`)
+  - *Smart combination*: Multiple/nested flag modifiers are combined and optimized into a single block (e.g., `.ignoreCase.multiline` compiles to `(?im)`).
+- **Raw & Escape-Free Regex Constructors**: Added `RawPregex`, `RegexLiteral`, and the `Pregex.raw` companion helper to allow embedding of raw metacharacters or pre-existing regex strings without safe character escaping.
+- **Regex Compilation with JVM Flags**: Added overloaded `.toRegex(...)`, `.r(...)`, and `.toPattern(...)` methods that accept `java.util.regex.Pattern` flags as varargs (e.g., `Pattern.CASE_INSENSITIVE`), dynamically mapping them into inline flags or passing them directly to JVM compilation.
+
+### Changed
+- Upgraded `sbt` build tool version from `1.12.9` to `1.12.13`.
+
+---
+
+## [1.0.1] - 2026-06-02
+
+### Added
+- **Scala Pattern Matching Support**: Implemented `unapplySeq` on the `Pregex` trait, allowing seamless regex group extraction inside native Scala `match` expressions.
+- **AI/Agent Integration Guidance**: Added a dedicated "For Coding Agents" section in the documentation detailing common pitfalls, symbol shadowing, and library imports.
+- **Cheat Sheet**: Integrated a comprehensive regex-to-scpregex cheat sheet within the `README.md` for rapid DSL referencing.
+
+### Changed
+- **DSL Safety (Renamed Either to Choice)**: Renamed the internal `Either` class/constructor to `Choice` to eliminate naming collisions and symbol shadowing with Scala's native standard library `scala.util.Either`.
+- **Dependency Publishing**: Updated repository and dependency instructions in `README.md` to reference the Codeberg Maven repository for version `1.0.1`.
+
+### Deprecated
+- `Pregex.Either` is now officially deprecated in favor of `Choice`.
+
+---
+
+## [1.0.0] - 2026-05-01
+
+### Added
+- **Initial Release**: Port of PRegEx to Scala, cross-compiled for **Scala 2.13** and **Scala 3**.
+- **Type-Safe Composable DSL**: Composable builders for regular expressions via classes and mathematical operators (`+` for concatenation, `|` for alternation).
+- **Predefined Character Classes**: Built-in support for standard character classes including `AnyDigit`, `AnyWordChar`, `AnyLetter`, `AnyLowercaseLetter`, `AnyUppercaseLetter`, `AnyWhitespace`, and custom character matching via `AnyFrom(...)` / `AnyButFrom(...)`.
+- **Boundary & Assertion Support**: Predefined boundaries (`MatchStart`/`MatchEnd`, `InputStart`/`InputEnd`, `WordBoundary`/`NonWordBoundary`) and lookaheads/lookbehinds (`followedBy`, `notFollowedBy`, `precededBy`, `notPrecededBy`).
+- **Capturing Groups & References**: Support for named/unnamed capturing groups (`capture`/`group`/`atomic`) and backreferences (`backref`).
+- **Standard Library Interoperability**: Seamless conversions to standard `java.util.regex.Pattern` or `scala.util.matching.Regex`.
+- **Predefined Essentials Utilities**: Standard regular expressions ready out-of-the-box (in `com.mariussoutier.scpregex.meta.Essentials`) covering `IPv4`, `HttpUrl`, `Email`, `HexColor`, `Date`, `Time`, and `Uuid`.
