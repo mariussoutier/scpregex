@@ -13,11 +13,11 @@ lazy val root = (project in file("."))
     ),
     description := "A human-readable regular expression library for Scala, ported from PRegEx.",
     licenses := List("MIT" -> url("https://opensource.org/licenses/MIT")),
-    homepage := Some(url("https://codeberg.org/mariussoutier/scpregex")),
+    homepage := Some(url("https://github.com/mariussoutier/scpregex")),
     scmInfo := Some(
       ScmInfo(
-        url("https://codeberg.org/mariussoutier/scpregex"),
-        "scm:git:https://codeberg.org/mariussoutier/scpregex.git"
+        url("https://github.com/mariussoutier/scpregex"),
+        "scm:git:https://github.com/mariussoutier/scpregex.git"
       )
     )
   )

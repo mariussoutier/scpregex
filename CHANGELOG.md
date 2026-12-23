@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Moved to GitHub**: The repository is now hosted at https://github.com/mariussoutier/scpregex. Updated the project metadata and the dependency instructions in `README.md`.
+
+---
+
+## [1.1.1] - 2026-07-31
+
+### Changed
+- First version published to GitHub Packages. No library code changes since 1.1.0.
+
+---
+
 ## [1.1.0] - 2026-07-01
 
 ### Added
