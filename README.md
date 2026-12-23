@@ -4,7 +4,7 @@ A human-readable, programmable regular expression library for Scala. Ported from
 
 `scpregex` allows you to construct complex regular expressions using a fluent, type-safe API, making your patterns easier to read, write, and maintain.
 
-**AI note:** This library was developed using coding agents.
+**AI note:** This library was developed using coding agents. Most of the code was written with Google Gemini; Claude helped with the move to GitHub and publishing.
 
 ## Features
 

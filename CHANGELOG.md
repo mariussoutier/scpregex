@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Moved to GitHub**: The repository is now hosted at https://github.com/mariussoutier/scpregex. Updated the project metadata and the dependency instructions in `README.md`.
+- **Agent Instructions**: Moved to a tool-neutral `AGENTS.md` in the project root, replacing `.junie/AGENTS.md` and the `GEMINI.md` symlink.
 
 ---
 

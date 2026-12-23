@@ -26,8 +26,7 @@ sbt-launch.jar
 .DS_Store
 
 # Coding Agents
-.junie/memory/
-.junie/skills/
+.junie/
 .agents/
 .qwen/
 
