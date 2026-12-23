@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Scala Steward**: A weekly GitHub Actions workflow opens pull requests for dependency updates. Scala 3 is pinned to the 3.3 LTS line.
+- **CI**: A GitHub Actions workflow runs the tests for both Scala versions on pull requests and on pushes to `main`.
 
 ### Changed
 - Upgraded `sbt` from `1.12.15` to `2.1.4` and `sbt-pgp` from `2.3.1` to `2.4.0`.
+- Upgraded Scala 3 from `3.3.7` to `3.3.9`.
 
 ---
 
