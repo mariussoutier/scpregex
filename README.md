@@ -19,18 +19,7 @@ A human-readable, programmable regular expression library for Scala. Ported from
 Add the following to your `build.sbt`:
 
 ```scala
-resolvers += "GitHub Package Registry" at "https://maven.pkg.github.com/mariussoutier/scpregex"
-credentials += Credentials(Path.userHome / ".sbt" / "1.0" / "github.credentials")
-libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.1.1"
-```
-
-GitHub Packages requires authentication even for public packages. Create a [personal access token (classic)](https://github.com/settings/tokens) with the `read:packages` scope and store it in `~/.sbt/1.0/github.credentials`:
-
-```properties
-realm=GitHub Package Registry
-host=maven.pkg.github.com
-user=<your GitHub username>
-password=<your token>
+libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.1.2"
 ```
 
 ## Quick Start
