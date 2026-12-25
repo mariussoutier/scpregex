@@ -14,8 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Upgraded `sbt` from `1.12.15` to `2.1.4` and `sbt-pgp` from `2.3.1` to `2.4.0`.
 - Upgraded Scala 3 from `3.3.7` to `3.3.9`.
+- **Raw patterns are complete patterns**: `RawPregex`, `RegexLiteral` and `Pregex.raw` are now always grouped when combined with other patterns. This can affect existing code:
+  - An inline flag only applies within the raw pattern. `Pregex.raw("(?i)") + "abc"` is now case-sensitive, use `Pregex("abc").ignoreCase` instead.
+  - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` can no longer be assembled into a regex.
+- Documented what custom `Pregex` implementations must return from `regex`.
 
 ### Fixed
+- **Alternations in raw patterns**: `Pregex.raw("a|b") + "c"` now matches `ac` or `bc`. Previously it matched `a` or `bc`. Lookarounds on raw alternations are fixed as well.
 - **Lookarounds on a `Choice`**: `followedBy`, `notFollowedBy`, `precededBy` and `notPrecededBy` now apply to every branch. Previously `(a | b).followedBy(x)` only checked the last branch, and `(a | b).precededBy(x)` only the first.
 
 ---

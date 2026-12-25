@@ -132,6 +132,40 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     pre.getMatches("xa xb") shouldBe List()
   }
 
+  it should "keep a raw alternation together when followed by another pattern" in {
+    val pre = RawPregex("a|b") + "c"
+    pre.getMatches("ac bc") shouldBe List("ac", "bc")
+    pre.getMatches("a! b!") shouldBe List()
+  }
+
+  it should "keep a raw alternation together when preceded by another pattern" in {
+    val pre = Pregex("c") + RawPregex("a|b")
+    pre.getMatches("ca cb") shouldBe List("ca", "cb")
+    pre.getMatches("!a !b") shouldBe List()
+  }
+
+  it should "keep a RegexLiteral alternation together in a concatenation" in {
+    val pre = Pregex("<") + RegexLiteral("a|b") + ">"
+    pre.getMatches("<a> <b>") shouldBe List("<a>", "<b>")
+    pre.getMatches("<a! !b>") shouldBe List()
+  }
+
+  it should "apply lookarounds to every branch of a raw alternation" in {
+    val followed = RawPregex("a|b").followedBy("x")
+    followed.getMatches("ax bx") shouldBe List("a", "b")
+    followed.getMatches("a! b!") shouldBe List()
+
+    val preceded = RawPregex("a|b").precededBy("x")
+    preceded.getMatches("xa xb") shouldBe List("a", "b")
+    preceded.getMatches("!a !b") shouldBe List()
+  }
+
+  it should "limit inline flags in a raw pattern to that pattern" in {
+    val pre = RawPregex("(?i)a") + "b"
+    pre.matches("Ab") shouldBe true
+    pre.matches("AB") shouldBe false
+  }
+
   it should "handle groups and captures" in {
     val pre = Capture(AnyDigit.oneOrMore) + " " + Capture(AnyLetter.oneOrMore)
     val captures = pre.getCaptures("123 abc")
@@ -218,16 +252,16 @@ class PregexSpec extends AnyFlatSpec with Matchers {
 
   it should "allow raw regular expression strings using escape-free constructors (RawPregex, RegexLiteral, Pregex.raw)" in {
     val rawPat = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    rawPat.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    rawPat.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
     rawPat.matches("Account #") shouldBe true
     rawPat.matches("account #") shouldBe true
 
     val litPat = RegexLiteral("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    litPat.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    litPat.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
     litPat.matches("Account #") shouldBe true
 
     val companionRaw = Pregex.raw("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    companionRaw.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    companionRaw.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
     companionRaw.matches("Account #") shouldBe true
   }
 

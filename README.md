@@ -199,15 +199,38 @@ val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
 
 #### 2. Raw / Escape-Free Constructors
 
-If you want to pass raw metacharacters (like `(?i)`) directly inside a string literal without them being escaped, use the escape-free constructors:
+To use an existing regex, or a regex feature the DSL doesn't cover, without escaping its metacharacters, use the escape-free constructors:
 
 - `RawPregex(value)`
 - `RegexLiteral(value)`
 - `Pregex.raw(value)`
 
 ```scala
-// Bypasses safe escaping, allowing inline modifiers directly in the string
-val pattern = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
+// Matches "Größe: 42"
+val pattern = RawPregex("\\p{L}+") + ":" + AnyWhitespace.zeroOrMore + AnyDigit.oneOrMore
+```
+
+A raw pattern must be a **complete** regex. It is treated as one unit and grouped when combined with other patterns:
+
+- `Pregex.raw("a|b") + "c"` matches `ac` or `bc`.
+- Inline flags only apply within the raw pattern. `Pregex.raw("(?i)") + "abc"` stays case-sensitive, use `Pregex("abc").ignoreCase` instead.
+- Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` don't work.
+
+### Custom Patterns
+
+You can implement `Pregex` yourself. The library doesn't know the structure of your regex and doesn't group it for you, so `regex` must:
+
+- be a complete regex, not a fragment
+- wrap a top-level alternation in a group: `(?:a|b)` instead of `a|b`
+- limit inline flags to a group: `(?i:a)` instead of `(?i)a`
+- always return the same value, since the compiled pattern is cached
+
+```scala
+case object Currency extends Pregex {
+  override def regex: String = "(?:EUR|USD)"
+}
+
+val price = AnyDigit.oneOrMore + " " + Currency
 ```
 
 ### Pattern Matching

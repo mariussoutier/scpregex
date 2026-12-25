@@ -2,7 +2,26 @@ package com.mariussoutier.scpregex.core
 
 import java.util.regex.Pattern
 
+/**
+ * A regular expression that can be combined with others.
+ *
+ * Every `Pregex` is a complete pattern: it is valid on its own and keeps its meaning wherever it is placed.
+ * If you implement this trait yourself, see [[regex]] for what that requires.
+ */
 trait Pregex {
+  /**
+   * The underlying regex string.
+   *
+   * Combinators such as `+` and `followedBy` insert this string next to other regex parts without grouping it,
+   * because they can't know the structure of a custom implementation. Implementations must therefore:
+   *
+   *  - return a complete regex, not a fragment such as `"(a"` or `"+"`
+   *  - wrap a top-level alternation in a group: `"(?:a|b)"` instead of `"a|b"`
+   *  - limit inline flags to a group: `"(?i:a)"` instead of `"(?i)a"`
+   *  - always return the same value, since the compiled pattern is cached
+   *
+   * To use an existing regex string, prefer [[RawPregex]], which is grouped automatically.
+   */
   def regex: String
 
   /** The regex in a form that can safely be placed next to other regex parts. */
@@ -139,12 +158,21 @@ case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
   }
 }
 
+/**
+ * An existing regex string that is used without escaping.
+ *
+ * The value must be a complete regex. It is treated as one unit and grouped when combined with other patterns,
+ * so fragments such as `"(a"` or `"+"` don't work, and an inline flag such as `"(?i)"` only applies within the value.
+ */
 case class RawPregex(value: String) extends Pregex {
   override def regex: String = value
+  override private[core] def grouped: String = s"(?:$value)"
 }
 
+/** Same as [[RawPregex]]. */
 case class RegexLiteral(value: String) extends Pregex {
   override def regex: String = value
+  override private[core] def grouped: String = s"(?:$value)"
 }
 
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
@@ -163,6 +191,7 @@ case class Choice(patterns: Pregex*) extends Pregex {
 
 object Pregex {
   def apply(pattern: String): Pregex = Literal(pattern)
+  /** Uses an existing, complete regex without escaping it, see [[RawPregex]]. */
   def raw(pattern: String): Pregex = RawPregex(pattern)
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
