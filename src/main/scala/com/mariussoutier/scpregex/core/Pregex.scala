@@ -5,6 +5,9 @@ import java.util.regex.Pattern
 trait Pregex {
   def regex: String
 
+  /** The regex in a form that can safely be placed next to other regex parts. */
+  private[core] def grouped: String = regex
+
   def +(other: Pregex): Pregex = (this, other) match {
     case (Literal(a), Literal(b)) => Literal(a + b)
     case _ => Concatenate(this, other)
@@ -145,13 +148,7 @@ case class RegexLiteral(value: String) extends Pregex {
 }
 
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
-  override def regex: String = {
-    def wrap(p: Pregex): String = p match {
-      case _: Choice => s"(?:${p.regex})"
-      case _ => p.regex
-    }
-    wrap(left) + wrap(right)
-  }
+  override def regex: String = left.grouped + right.grouped
 }
 
 case class Choice(patterns: Pregex*) extends Pregex {
@@ -160,6 +157,8 @@ case class Choice(patterns: Pregex*) extends Pregex {
     else if (patterns.size == 1) patterns.head.regex
     else patterns.map(p => s"(?:${p.regex})").mkString("|")
   }
+
+  override private[core] def grouped: String = s"(?:$regex)"
 }
 
 object Pregex {

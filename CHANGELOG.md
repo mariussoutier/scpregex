@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgraded `sbt` from `1.12.15` to `2.1.4` and `sbt-pgp` from `2.3.1` to `2.4.0`.
 - Upgraded Scala 3 from `3.3.7` to `3.3.9`.
 
+### Fixed
+- **Lookarounds on a `Choice`**: `followedBy`, `notFollowedBy`, `precededBy` and `notPrecededBy` now apply to every branch. Previously `(a | b).followedBy(x)` only checked the last branch, and `(a | b).precededBy(x)` only the first.
+
 ---
 
 ## [1.1.2] - 2026-12-23

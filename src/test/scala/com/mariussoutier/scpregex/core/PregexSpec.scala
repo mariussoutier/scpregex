@@ -108,6 +108,30 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     (Literal("a") + InputEndBeforeNewline).getMatches("a\n") shouldBe List("a")
   }
 
+  it should "apply followedBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").followedBy("x")
+    pre.getMatches("ax bx") shouldBe List("a", "b")
+    pre.getMatches("a! b!") shouldBe List()
+  }
+
+  it should "apply notFollowedBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").notFollowedBy("x")
+    pre.getMatches("a! b!") shouldBe List("a", "b")
+    pre.getMatches("ax bx") shouldBe List()
+  }
+
+  it should "apply precededBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").precededBy("x")
+    pre.getMatches("xa xb") shouldBe List("a", "b")
+    pre.getMatches("!a !b") shouldBe List()
+  }
+
+  it should "apply notPrecededBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").notPrecededBy("x")
+    pre.getMatches("!a !b") shouldBe List("a", "b")
+    pre.getMatches("xa xb") shouldBe List()
+  }
+
   it should "handle groups and captures" in {
     val pre = Capture(AnyDigit.oneOrMore) + " " + Capture(AnyLetter.oneOrMore)
     val captures = pre.getCaptures("123 abc")
