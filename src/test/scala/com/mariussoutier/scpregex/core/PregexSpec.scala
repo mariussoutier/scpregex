@@ -210,42 +210,74 @@ class PregexSpec extends AnyFlatSpec with Matchers {
 
   it should "inline flag modifiers using fluent modifier methods (ignoreCase, multiline, dotall)" in {
     val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
-    pattern.regex shouldBe "(?i)\\Qaccount\\E(?:\\s)*\\Q#\\E"
+    pattern.regex shouldBe "(?i:\\Qaccount\\E)(?:\\s)*\\Q#\\E"
     pattern.matches("Account #") shouldBe true
     pattern.matches("account #") shouldBe true
     pattern.matches("ACCOUNT #") shouldBe true
 
     // Nested/chained modifiers with combination optimization
     val combined = Pregex("account").ignoreCase.multiline
-    combined.regex shouldBe "(?im)\\Qaccount\\E"
+    combined.regex shouldBe "(?im:\\Qaccount\\E)"
+  }
+
+  it should "limit ignoreCase to the pattern it is called on" in {
+    val pre = Pregex("a").ignoreCase + "b"
+    pre.matches("Ab") shouldBe true
+    pre.matches("AB") shouldBe false
+  }
+
+  it should "not apply ignoreCase to a lookahead added afterwards" in {
+    val pre = Pregex("a").ignoreCase.followedBy("x")
+    pre.findIn("Ax") shouldBe Some("A")
+    pre.findIn("AX") shouldBe None
+  }
+
+  it should "keep a choice with ignoreCase together in a concatenation" in {
+    val pre = (Pregex("a") | "b").ignoreCase + "c"
+    pre.getMatches("Ac Bc") shouldBe List("Ac", "Bc")
+    pre.getMatches("A! B!") shouldBe List()
+  }
+
+  it should "limit chained flags to the pattern they are called on" in {
+    val pre = (Pregex("a") + Any).ignoreCase.dotall + "b" + Any
+    pre.matches("A\nb!") shouldBe true
+    pre.matches("A\nB!") shouldBe false
+    pre.matches("A\nb\n") shouldBe false
+  }
+
+  it should "support a trailing comment in comments mode" in {
+    val pre = RawPregex("a # note").comments
+    pre.matches("a") shouldBe true
+    (pre + "b").matches("ab") shouldBe true
+    pre.ignoreCase.matches("A") shouldBe true
   }
 
   it should "support dotall, unicodeCase, comments, unicodeCharClass, and unixLines flag modifiers" in {
     // 1. dotall (?s)
     val dotallPat = (Pregex("a") + Any + "b").dotall
-    dotallPat.regex shouldBe "(?s)\\Qa\\E.\\Qb\\E"
+    dotallPat.regex shouldBe "(?s:\\Qa\\E.\\Qb\\E)"
     dotallPat.matches("a\nb") shouldBe true
     (Pregex("a") + Any + "b").matches("a\nb") shouldBe false
 
     // 2. unicodeCase (?u)
     val unicodeCasePat = Pregex("ü").ignoreCase.unicodeCase
-    unicodeCasePat.regex shouldBe "(?iu)\\Qü\\E"
+    unicodeCasePat.regex shouldBe "(?iu:\\Qü\\E)"
     unicodeCasePat.matches("Ü") shouldBe true
 
     // 3. comments (?x)
     val commentsPat = RawPregex("a b").comments
-    commentsPat.regex shouldBe "(?x)a b"
+    commentsPat.regex shouldBe "(?x:a b\n)"
     commentsPat.matches("ab") shouldBe true // whitespace ' ' is ignored under (?x)
 
     // 4. unicodeCharClass (?U)
     val unicodeCharClassPat = AnyWordChar.unicodeCharClass
-    unicodeCharClassPat.regex shouldBe "(?U)\\w"
+    unicodeCharClassPat.regex shouldBe "(?U:\\w)"
     unicodeCharClassPat.matches("á") shouldBe true
     AnyWordChar.matches("á") shouldBe false
 
     // 5. unixLines (?d)
     val unixLinesPat = Pregex("abc").unixLines
-    unixLinesPat.regex shouldBe "(?d)\\Qabc\\E"
+    unixLinesPat.regex shouldBe "(?d:\\Qabc\\E)"
     unixLinesPat.matches("abc") shouldBe true
   }
 

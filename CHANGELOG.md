@@ -17,9 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Raw patterns are complete patterns**: `RawPregex`, `RegexLiteral` and `Pregex.raw` are now always grouped when combined with other patterns. This can affect existing code:
   - An inline flag only applies within the raw pattern. `Pregex.raw("(?i)") + "abc"` is now case-sensitive, use `Pregex("abc").ignoreCase` instead.
   - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` can no longer be assembled into a regex.
+- **Flag modifiers are scoped**: `ignoreCase`, `multiline`, `dotall` and the other flag modifiers now compile to `(?i:...)` instead of `(?i)...`. Code that relied on a flag carrying over to later patterns needs to apply it to the whole pattern: `(a + b).ignoreCase` instead of `a.ignoreCase + b`.
 - Documented what custom `Pregex` implementations must return from `regex`.
 
 ### Fixed
+- **Leaking flags**: Flag modifiers no longer affect patterns that are added afterwards. Previously `Pregex("a").ignoreCase + "b"` also matched `aB`.
+- **Flags on a `Choice`**: `(a | b).ignoreCase + "c"` now requires `c` after either branch. Previously it also matched `a` alone.
 - **Alternations in raw patterns**: `Pregex.raw("a|b") + "c"` now matches `ac` or `bc`. Previously it matched `a` or `bc`. Lookarounds on raw alternations are fixed as well.
 - **Lookarounds on a `Choice`**: `followedBy`, `notFollowedBy`, `precededBy` and `notPrecededBy` now apply to every branch. Previously `(a | b).followedBy(x)` only checked the last branch, and `(a | b).precededBy(x)` only the first.
 

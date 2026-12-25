@@ -148,13 +148,17 @@ case class Literal(value: String) extends Pregex {
   }
 }
 
+/** Applies one or more flags to the given pattern only, not to patterns that are added afterwards. */
 case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
   override def regex: String = pattern match {
-    case InlineFlag(inner, otherFlags) =>
-      val combined = (otherFlags + flag).distinct
-      s"(?$combined)${inner.regex}"
-    case _ =>
-      s"(?$flag)${pattern.regex}"
+    case InlineFlag(inner, otherFlags) => scoped((otherFlags + flag).distinct, inner)
+    case _ => scoped(flag, pattern)
+  }
+
+  private def scoped(flags: String, p: Pregex): String = {
+    // In comments mode, a trailing comment would otherwise swallow the closing parenthesis
+    val end = if (flags.contains('x')) "\n)" else ")"
+    s"(?$flags:${p.regex}$end"
   }
 }
 

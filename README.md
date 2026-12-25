@@ -79,13 +79,13 @@ val matches = emailPattern.getMatches(text)
 | | `(?!...)` | `.notFollowedBy(...)` | Negative lookahead |
 | | `(?<=...)` | `.precededBy(...)` | Positive lookbehind |
 | | `(?<!...)` | `.notPrecededBy(...)` | Negative lookbehind |
-| **Modifiers** | `(?i)...` | `pattern.ignoreCase` | Case-insensitive matching |
-| | `(?m)...` | `pattern.multiline` | Multiline mode |
-| | `(?s)...` | `pattern.dotall` | Dotall mode (single-line) |
-| | `(?u)...` | `pattern.unicodeCase` | Unicode-aware case folding |
-| | `(?x)...` | `pattern.comments` | Comments mode |
-| | `(?U)...` | `pattern.unicodeCharClass` | Unicode character class mode |
-| | `(?d)...` | `pattern.unixLines` | Unix lines mode |
+| **Modifiers** | `(?i:...)` | `pattern.ignoreCase` | Case-insensitive matching |
+| | `(?m:...)` | `pattern.multiline` | Multiline mode |
+| | `(?s:...)` | `pattern.dotall` | Dotall mode (single-line) |
+| | `(?u:...)` | `pattern.unicodeCase` | Unicode-aware case folding |
+| | `(?x:...)` | `pattern.comments` | Comments mode |
+| | `(?U:...)` | `pattern.unicodeCharClass` | Unicode character class mode |
+| | `(?d:...)` | `pattern.unixLines` | Unix lines mode |
 
 ## Documentation
 
@@ -182,15 +182,15 @@ By default, the core constructor `Pregex(String)` acts as a literal match (quoti
 
 #### 1. Fluent Modifier Methods
 
-You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood:
+You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood. They only affect the pattern they are called on, so use `(a + b).ignoreCase` to cover both parts:
 
-- `pattern.ignoreCase`: case-insensitive matching (`(?i)`)
-- `pattern.multiline`: multiline mode (`(?m)`)
-- `pattern.dotall`: dotall mode / single-line (`(?s)`)
-- `pattern.unicodeCase`: Unicode-aware case folding (`(?u)`)
-- `pattern.comments`: comments mode (`(?x)`)
-- `pattern.unicodeCharClass`: Unicode character class mode (`(?U)`)
-- `pattern.unixLines`: Unix lines mode (`(?d)`)
+- `pattern.ignoreCase`: case-insensitive matching (`(?i:...)`)
+- `pattern.multiline`: multiline mode (`(?m:...)`)
+- `pattern.dotall`: dotall mode / single-line (`(?s:...)`)
+- `pattern.unicodeCase`: Unicode-aware case folding (`(?u:...)`)
+- `pattern.comments`: comments mode (`(?x:...)`)
+- `pattern.unicodeCharClass`: Unicode character class mode (`(?U:...)`)
+- `pattern.unixLines`: Unix lines mode (`(?d:...)`)
 
 ```scala
 // Matches "Account #", "account #", or "ACCOUNT #"
