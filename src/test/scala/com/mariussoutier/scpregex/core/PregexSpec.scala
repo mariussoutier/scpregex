@@ -17,6 +17,37 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     pre.getMatches("hello world") shouldBe List("hello world")
   }
 
+  it should "not accept String + Pregex as a Pregex" in {
+    """val p: Pregex = Pregex(":") + Capture(AnyDigit)""" should compile
+    """val p: Pregex = ":" + Capture(AnyDigit)""" shouldNot typeCheck
+  }
+
+  it should "not accept String + Pregex as an argument" in {
+    """Capture(Pregex(":") + AnyDigit)""" should compile
+    """Capture(":" + AnyDigit)""" shouldNot typeCheck
+  }
+
+  it should "not offer Pregex methods on String + Pregex" in {
+    """(Pregex(":") + AnyDigit).getMatches(":1")""" should compile
+    """(":" + AnyDigit).getMatches(":1")""" shouldNot typeCheck
+  }
+
+  it should "not accept an interpolated string as a Pregex" in {
+    """val p: Pregex = "x" """ should compile
+    """val p: Pregex = s"x$AnyDigit" """ shouldNot typeCheck
+  }
+
+  it should "convert string literals" in {
+    val literal: Pregex = "a"
+    literal shouldBe Literal("a")
+    ("a" | AnyDigit).getMatches("a1b") shouldBe List("a", "1")
+  }
+
+  it should "accept computed strings when wrapped explicitly" in {
+    val separator: String = List("-", "-").mkString
+    Choice(Pregex(separator), "+").getMatches("a--b+c") shouldBe List("--", "+")
+  }
+
   it should "handle choice" in {
     val pre = Pregex("apple") | "orange"
     pre.getMatches("apple banana orange") shouldBe List("apple", "orange")
@@ -124,7 +155,7 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     val preEnd = Literal("world") + MatchEnd
     preEnd.regex shouldBe "\\Qworld\\E$"
     preEnd.getMatches("hello world") shouldBe List("world")
-    ("world" + MatchEnd).getMatches("hello world ") shouldBe List()
+    (Literal("world") + MatchEnd).getMatches("hello world ") shouldBe List()
 
     (WordBoundary + "word" + WordBoundary).getMatches("a word here") shouldBe List("word")
     (WordBoundary + "word" + WordBoundary).getMatches("awordhere") shouldBe List()

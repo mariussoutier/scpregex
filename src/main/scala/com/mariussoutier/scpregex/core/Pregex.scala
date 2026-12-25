@@ -202,10 +202,11 @@ object Pregex {
 
   import scala.language.implicitConversions
 
-  implicit def stringToPregex(s: String): Pregex = Literal(s)
-
-  implicit class PregexStringOps(private val s: String) extends AnyVal {
-    def +(other: Pregex): Pregex = Literal(s) + other
-    def |(other: Pregex): Pregex = Literal(s) | other
-  }
+  /**
+   * Converts string literals, so that `Choice("a", "b")` works.
+   *
+   * Computed strings are not converted, because `":" + AnyDigit` is a plain `String` in Scala
+   * and would silently become literal text. Use `Pregex(s)` for those, and `Pregex(":") + AnyDigit`.
+   */
+  implicit def stringToPregex[S <: String with Singleton](s: S): Pregex = Literal(s)
 }

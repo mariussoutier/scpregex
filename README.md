@@ -148,7 +148,23 @@ Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compil
 - `+`: Concatenate two patterns or a pattern and a string.
 - `|`: Alternation (OR) between two patterns.
 
-Implicit conversions from `String` to `Literal` patterns are provided in the `Pregex` companion object.
+String literals are implicitly converted to `Literal` patterns, for example in `Choice("a", "b")`. Wrap all other strings in `Pregex(...)`, which works in every Scala version:
+
+```scala
+Choice(Pregex(config.separator), "-")
+```
+
+Without the wrapper, it depends on the Scala version:
+
+| Argument | Scala 2.13 | Scala 3 |
+|----------|------------|---------|
+| Literal: `Choice("a", "b")` | compiles | compiles |
+| Constant: `final val sep = "-"` in an object | compiles | compiles |
+| Variable or parameter: `Choice(sep, "-")` | doesn't compile | compiles |
+| Stable `val` member: `Choice(config.separator, "-")` | doesn't compile | compiles |
+| `def` or computed string: `Choice(name.trim, "-")` | doesn't compile | doesn't compile |
+
+Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
 
 ### Matching Methods
 
@@ -274,15 +290,14 @@ p match {
 
 #### DSL Tip: Avoid `String + Pregex`
 
-Due to how Scala handles string concatenation, using `+` starting with a `String` might result in standard string concatenation instead of building a `Pregex`. Always ensure the first element is a `Pregex`:
+In Scala, `":" + pattern` is always a plain `String`, because `String` has its own `+`. Start with a `Pregex` instead:
 
 ```scala
-// Potentially problematic
-val p1 = ":" + Capture(AnyDigit) 
-
-// Safe
-val p2 = Pregex(":") + Capture(AnyDigit)
+val p1: Pregex = ":" + Capture(AnyDigit)         // doesn't compile
+val p2: Pregex = Pregex(":") + Capture(AnyDigit) // correct
 ```
+
+The compiler can't catch this where a method accepts a `String`. `AnyDigit + (":" + AnyDigit)`, `AnyDigit.followedBy(":" + AnyDigit)` and `Pregex(":" + AnyDigit)` compile, but treat the inner pattern as literal text.
 
 ## Meta Patterns
 
