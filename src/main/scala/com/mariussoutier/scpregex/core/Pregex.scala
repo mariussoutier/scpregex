@@ -35,16 +35,13 @@ trait Pregex {
   def |(other: Pregex): Pregex = Choice(this, other)
   def |(other: String): Pregex = if (other.isEmpty) this else Choice(this, Literal(other))
 
-  def optional: Pregex = Optional(this)
-  def oneOrMore: Pregex = OneOrMore(this)
-  def zeroOrMore: Pregex = ZeroOrMore(this)
-  def exactly(n: Int): Pregex = Exactly(this, n)
-  def atLeast(n: Int): Pregex = AtLeast(this, n)
-  def atMost(n: Int): Pregex = AtMost(this, n)
-  def atLeastAtMost(n: Int, m: Int): Pregex = AtLeastAtMost(this, n, m)
-
-  def nonGreedy: Pregex = NonGreedy(this)
-  def possessive: Pregex = Possessive(this)
+  def optional: Quantifier = Optional(this)
+  def oneOrMore: Quantifier = OneOrMore(this)
+  def zeroOrMore: Quantifier = ZeroOrMore(this)
+  def exactly(n: Int): Quantifier = Exactly(this, n)
+  def atLeast(n: Int): Quantifier = AtLeast(this, n)
+  def atMost(n: Int): Quantifier = AtMost(this, n)
+  def atLeastAtMost(n: Int, m: Int): Quantifier = AtLeastAtMost(this, n, m)
 
   def followedBy(assertion: Pregex): Pregex = FollowedBy(this, assertion)
   def followedBy(assertion: String): Pregex = FollowedBy(this, Literal(assertion))

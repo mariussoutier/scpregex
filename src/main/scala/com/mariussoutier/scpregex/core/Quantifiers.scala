@@ -1,37 +1,50 @@
 package com.mariussoutier.scpregex.core
 
-case class Optional(pattern: Pregex) extends Pregex {
+/**
+ * A pattern that is repeated. Quantifiers are greedy unless changed with [[nonGreedy]] or [[possessive]].
+ *
+ * Only quantifiers have these methods, because `?` and `+` are quantifiers themselves after any other pattern.
+ * Call them right after the quantifier: `AnyDigit.oneOrMore.nonGreedy.capture`.
+ */
+sealed trait Quantifier extends Pregex {
+  /** Matches as few repetitions as possible. */
+  def nonGreedy: Pregex = NonGreedy(this)
+  /** Matches as many repetitions as possible and never gives any back. */
+  def possessive: Pregex = Possessive(this)
+}
+
+case class Optional(pattern: Pregex) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex})?"
 }
 
-case class OneOrMore(pattern: Pregex) extends Pregex {
+case class OneOrMore(pattern: Pregex) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex})+"
 }
 
-case class ZeroOrMore(pattern: Pregex) extends Pregex {
+case class ZeroOrMore(pattern: Pregex) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex})*"
 }
 
-case class AtLeast(pattern: Pregex, n: Int) extends Pregex {
+case class AtLeast(pattern: Pregex, n: Int) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex}){$n,}"
 }
 
-case class AtMost(pattern: Pregex, n: Int) extends Pregex {
+case class AtMost(pattern: Pregex, n: Int) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex}){0,$n}"
 }
 
-case class AtLeastAtMost(pattern: Pregex, n: Int, m: Int) extends Pregex {
+case class AtLeastAtMost(pattern: Pregex, n: Int, m: Int) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex}){$n,$m}"
 }
 
-case class Exactly(pattern: Pregex, n: Int) extends Pregex {
+case class Exactly(pattern: Pregex, n: Int) extends Quantifier {
   override def regex: String = s"(?:${pattern.regex}){$n}"
 }
 
-case class NonGreedy(pattern: Pregex) extends Pregex {
+case class NonGreedy(pattern: Quantifier) extends Pregex {
   override def regex: String = s"${pattern.regex}?"
 }
 
-case class Possessive(pattern: Pregex) extends Pregex {
+case class Possessive(pattern: Quantifier) extends Pregex {
   override def regex: String = s"${pattern.regex}+"
 }

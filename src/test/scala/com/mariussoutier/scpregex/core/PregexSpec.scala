@@ -79,6 +79,39 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     (Literal("a") + Any.zeroOrMore.possessive + "c").getMatches("abc") shouldBe List()
   }
 
+  it should "only allow nonGreedy and possessive on quantifiers" in {
+    """Pregex("abc").oneOrMore.nonGreedy""" should compile
+    """Pregex("abc").nonGreedy""" shouldNot typeCheck
+
+    """Pregex("abc").oneOrMore.possessive""" should compile
+    """Pregex("abc").possessive""" shouldNot typeCheck
+
+    """(Pregex("a") | "b").oneOrMore.possessive""" should compile
+    """(Pregex("a") | "b").possessive""" shouldNot typeCheck
+
+    """NonGreedy(OneOrMore("a"))""" should compile
+    """NonGreedy(Literal("a"))""" shouldNot typeCheck
+  }
+
+  it should "require nonGreedy and possessive directly after the quantifier" in {
+    """AnyDigit.oneOrMore.nonGreedy.capture""" should compile
+    """AnyDigit.oneOrMore.capture.nonGreedy""" shouldNot typeCheck
+    """AnyDigit.oneOrMore.nonGreedy.possessive""" shouldNot typeCheck
+  }
+
+  it should "support nonGreedy and possessive on every quantifier" in {
+    val quantifiers = List(
+      AnyDigit.optional, AnyDigit.oneOrMore, AnyDigit.zeroOrMore, AnyDigit.exactly(2),
+      AnyDigit.atLeast(2), AnyDigit.atMost(2), AnyDigit.atLeastAtMost(1, 2)
+    )
+    quantifiers.foreach { q =>
+      q.nonGreedy.regex shouldBe s"${q.regex}?"
+      q.possessive.regex shouldBe s"${q.regex}+"
+      q.nonGreedy.matches("12") shouldBe q.matches("12")
+      q.possessive.matches("12") shouldBe q.matches("12")
+    }
+  }
+
   it should "handle assertions" in {
     "a".followedBy("b").getMatches("ab ac") shouldBe List("a")
     "a".notFollowedBy("b").getMatches("ab ac") shouldBe List("a")

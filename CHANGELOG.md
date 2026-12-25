@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Upgraded `sbt` from `1.12.15` to `2.1.4` and `sbt-pgp` from `2.3.1` to `2.4.0`.
 - Upgraded Scala 3 from `3.3.7` to `3.3.9`.
+- **`nonGreedy` and `possessive` are only available on quantifiers**: `optional`, `oneOrMore`, `exactly` etc. now return the new type `Quantifier`, which has these methods. Calls on other patterns no longer compile. Previously `Pregex("abc").nonGreedy` made the `c` optional.
+  - Call them directly after the quantifier: `AnyDigit.oneOrMore.nonGreedy.capture` instead of `AnyDigit.oneOrMore.capture.nonGreedy`.
+  - For raw patterns, write the modifier into the regex: `Pregex.raw("a+?")`.
+  - This breaks source and binary compatibility.
 - **Raw patterns are complete patterns**: `RawPregex`, `RegexLiteral` and `Pregex.raw` are now always grouped when combined with other patterns. This can affect existing code:
   - An inline flag only applies within the raw pattern. `Pregex.raw("(?i)") + "abc"` is now case-sensitive, use `Pregex("abc").ignoreCase` instead.
   - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` can no longer be assembled into a regex.

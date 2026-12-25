@@ -119,6 +119,13 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
 
+Quantifiers are greedy by default. Change that directly after the quantifier:
+
+- `quantifier.nonGreedy`: `?` (match as little as possible), e.g. `Any.zeroOrMore.nonGreedy` for `.*?`
+- `quantifier.possessive`: `+` (match as much as possible, without backtracking), e.g. `Any.zeroOrMore.possessive` for `.*+`
+
+Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compile.
+
 #### Assertions
 
 - `MatchStart`: `^`
