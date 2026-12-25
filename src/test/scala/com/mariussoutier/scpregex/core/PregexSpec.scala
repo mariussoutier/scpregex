@@ -94,6 +94,37 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     combined.getMatches("1a 2b c3") shouldBe List("1a", "2b")
   }
 
+  it should "treat && in AnyFrom as literal characters" in {
+    val pre = AnyFrom("a&&b")
+    pre.getMatches("a&bc") shouldBe List("a", "&", "b")
+    AnyFrom("&&").getMatches("a&b") shouldBe List("&")
+  }
+
+  it should "treat && in AnyButFrom as literal characters" in {
+    val pre = AnyButFrom("a&&b")
+    pre.getMatches("a&bc") shouldBe List("c")
+    AnyButFrom("&&").getMatches("a&b") shouldBe List("a", "b")
+  }
+
+  it should "support every printable ASCII character and whitespace in character sets, also in comments mode" in {
+    val chars = (' ' to '~').mkString + "\t\n\r\f"
+    val each = chars.map(_.toString).toList
+    AnyFrom(chars).getMatches(chars) shouldBe each
+    AnyButFrom(chars).getMatches(chars) shouldBe List()
+    AnyFrom(chars).comments.getMatches(chars) shouldBe each
+    AnyButFrom(chars).comments.getMatches(chars) shouldBe List()
+  }
+
+  it should "match nothing with an empty AnyFrom" in {
+    AnyFrom("").getMatches("a\n") shouldBe List()
+    AnyFrom("").matches("") shouldBe false
+  }
+
+  it should "match any character with an empty AnyButFrom" in {
+    AnyButFrom("").getMatches("a\n") shouldBe List("a", "\n")
+    AnyButFrom("").matches("") shouldBe false
+  }
+
   it should "handle quantifiers" in {
     AnyDigit.optional.regex shouldBe "(?:\\d)?"
     AnyDigit.oneOrMore.regex shouldBe "(?:\\d)+"

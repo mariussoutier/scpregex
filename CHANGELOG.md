@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PregexStringOps`: Its `+` was never used, because `String` has its own.
 
 ### Fixed
+- **Special characters in `AnyFrom` and `AnyButFrom`**: `&&` is now matched literally instead of as a set intersection, and whitespace and `#` work together with `.comments`.
+- **Empty character sets**: `AnyFrom("")` now never matches and `AnyButFrom("")` matches every character, including line breaks. Previously both threw a `PatternSyntaxException`.
 - **String literal `|` pattern**: `"a" | AnyDigit` now compiles on Scala 2.13. Previously the conversion was ambiguous.
 - **Leaking flags**: Flag modifiers no longer affect patterns that are added afterwards. Previously `Pregex("a").ignoreCase + "b"` also matched `aB`.
 - **Flags on a `Choice`**: `(a | b).ignoreCase + "c"` now requires `c` after either branch. Previously it also matched `a` alone.
