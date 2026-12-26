@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - This breaks source and binary compatibility.
 - **Only string literals are implicitly converted to `Pregex`**: This way `val p: Pregex = ":" + AnyDigit`, which is a plain `String` in Scala, no longer compiles. Previously it silently became literal text. Use `Pregex(":") + AnyDigit`.
   - Wrap other strings explicitly: `Choice(Pregex(separator), "-")`. Scala 3 also accepts variables and stable `val`s without the wrapper, Scala 2.13 doesn't.
+- **`CharacterClass` is sealed**: A choice of character classes is now merged into one class, which requires every class to keep its meaning inside `[...]`. The compiler can't check that for custom implementations. Use `AnyFrom`, `Pregex.raw("[a-f]")` or implement `Pregex` instead.
+- **`Any` is no longer a `CharacterClass`**: `.` is a literal dot inside `[...]`. `Any.negate`, which always threw an exception, no longer compiles.
 - **Raw patterns are complete patterns**: `RawPregex`, `RegexLiteral` and `Pregex.raw` are now always grouped when combined with other patterns. This can affect existing code:
   - An inline flag only applies within the raw pattern. `Pregex.raw("(?i)") + "abc"` is now case-sensitive, use `Pregex("abc").ignoreCase` instead.
   - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` can no longer be assembled into a regex.
@@ -30,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PregexStringOps`: Its `+` was never used, because `String` has its own.
 
 ### Fixed
+- **Stack overflow on long input**: A choice of character classes, such as `AnyLetter | AnyDigit`, now compiles to a single class. Previously, repeating it threw a `StackOverflowError` on long input, for example in `Essentials.Email` with several thousand characters.
 - **Special characters in `AnyFrom` and `AnyButFrom`**: `&&` is now matched literally instead of as a set intersection, and whitespace and `#` work together with `.comments`.
 - **Empty character sets**: `AnyFrom("")` now never matches and `AnyButFrom("")` matches every character, including line breaks. Previously both threw a `PatternSyntaxException`.
 - **String literal `|` pattern**: `"a" | AnyDigit` now compiles on Scala 2.13. Previously the conversion was ambiguous.

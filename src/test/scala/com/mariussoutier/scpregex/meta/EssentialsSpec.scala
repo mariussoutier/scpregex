@@ -1,9 +1,10 @@
 package com.mariussoutier.scpregex.meta
 
+import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class EssentialsSpec extends AnyFlatSpec with Matchers {
+class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   "Essentials.IPv4" should "match valid IPv4 addresses" in {
     val ipv4 = Essentials.IPv4()
@@ -57,6 +58,18 @@ class EssentialsSpec extends AnyFlatSpec with Matchers {
     email.matches("@no-user.com") shouldBe false
     email.matches("no-at-sign.com") shouldBe false
     email.matches("user@.com") shouldBe false
+  }
+
+  it should "handle a very long local part" in {
+    stackSafe(Essentials.Email().matches("a" * 100000 + "@example.com")) shouldBe true
+  }
+
+  it should "handle a very long domain" in {
+    stackSafe(Essentials.Email().matches("user@" + "a" * 100000 + ".com")) shouldBe true
+  }
+
+  it should "reject very long input that is not an email address" in {
+    stackSafe(Essentials.Email().matches("a" * 100000)) shouldBe false
   }
 
   "Essentials.HexColor" should "match valid hex color codes" in {

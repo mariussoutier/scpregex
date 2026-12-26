@@ -105,7 +105,11 @@ The library provides classes that correspond to standard regex tokens. All core 
 | `AnyFrom("abc")` | `[abc]` | Any character from the provided string |
 | `Any` | `.` | Any character (except newline) |
 
-Most character classes have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`).
+All of them except `Any` have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`), also available as `.negate`.
+
+A choice between character classes is merged into a single class: `AnyLetter | AnyDigit` becomes `[[a-zA-Z]\d]`. This keeps repetitions such as `(AnyLetter | AnyDigit).oneOrMore` safe on long input.
+
+`CharacterClass` is sealed, because merging only works if a class keeps its meaning inside `[...]`. The compiler can't check that for custom classes, and a violation would silently match the wrong text. For your own classes, use `AnyFrom("abc")` or `Pregex.raw("[a-f]")`.
 
 #### Quantifiers
 
@@ -118,6 +122,8 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.atLeast(n)`: `{n,}`
 - `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
+
+> **Note:** Java matches a repeated alternation recursively. Patterns such as `(Pregex("ab") | AnyDigit).oneOrMore` can therefore throw a `StackOverflowError` on inputs of several thousand characters. Limit the input length if it is untrusted. Choices that only consist of character classes are not affected. Raw patterns are not merged, so prefer `Pregex.raw("[a-f0-9]")` to `Pregex.raw("[a-f]") | AnyDigit`.
 
 Quantifiers are greedy by default. Change that directly after the quantifier:
 

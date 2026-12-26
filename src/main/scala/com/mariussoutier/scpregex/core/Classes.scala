@@ -1,6 +1,18 @@
 package com.mariussoutier.scpregex.core
 
-trait CharacterClass extends Pregex {
+/**
+ * Matches exactly one character out of a set.
+ *
+ * A [[Choice]] between character classes is merged into a single class: `AnyDigit | AnyFrom("ab")` becomes
+ * `[\d[ab]]`. Repeating a single class is a loop in Java, while repeating an alternation is recursive and
+ * overflows the stack on long input.
+ *
+ * This only works if the regex of every character class keeps its meaning inside `[...]`. For example, `.` does not,
+ * because it is a literal dot there. The compiler can't check this for custom implementations, and a violation
+ * would silently match the wrong text, so this trait is sealed. For your own classes, use [[AnyFrom]],
+ * `Pregex.raw("[a-f]")`, or implement [[Pregex]].
+ */
+sealed trait CharacterClass extends Pregex {
   def negate: CharacterClass
 }
 
@@ -67,7 +79,7 @@ case object AnyButWhitespace extends CharacterClass {
 /** Any one of the given characters. An empty set never matches. */
 case class AnyFrom(chars: String) extends CharacterClass {
   override def regex: String =
-    if (chars.isEmpty) "(?!)" else s"[${CharacterSet.escape(chars)}]"
+    if (chars.isEmpty) "[^\\s\\S]" else s"[${CharacterSet.escape(chars)}]"
   override def negate: CharacterClass = AnyButFrom(chars)
 }
 
@@ -87,7 +99,7 @@ private object CharacterSet {
   }
 }
 
-case object Any extends CharacterClass {
+/** Any character except line breaks. Not a [[CharacterClass]], because `.` is a literal dot inside `[...]`. */
+case object Any extends Pregex {
   override def regex: String = "."
-  override def negate: CharacterClass = throw new UnsupportedOperationException("Any cannot be negated")
 }

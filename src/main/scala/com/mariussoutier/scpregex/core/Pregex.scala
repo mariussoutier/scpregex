@@ -184,8 +184,20 @@ case class Choice(patterns: Pregex*) extends Pregex {
   override def regex: String = {
     if (patterns.isEmpty) ""
     else if (patterns.size == 1) patterns.head.regex
-    else patterns.map(p => s"(?:${p.regex})").mkString("|")
+    else characterClasses match {
+      case Some(classes) => classes.map(_.regex).mkString("[", "", "]")
+      case None => patterns.map(p => s"(?:${p.regex})").mkString("|")
+    }
   }
+
+  /** The branches, including those of nested choices, if all of them are character classes. */
+  private def characterClasses: Option[Seq[CharacterClass]] =
+    if (patterns.isEmpty) None
+    else patterns.foldLeft(Option(Seq.empty[CharacterClass])) {
+      case (Some(classes), c: CharacterClass) => Some(classes :+ c)
+      case (Some(classes), c: Choice) => c.characterClasses.map(classes ++ _)
+      case _ => None
+    }
 
   override private[core] def grouped: String = s"(?:$regex)"
 }

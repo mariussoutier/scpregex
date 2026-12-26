@@ -1,10 +1,11 @@
 package com.mariussoutier.scpregex.core
 
+import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import Pregex._
 
-class PregexSpec extends AnyFlatSpec with Matchers {
+class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   "Pregex" should "handle literals" in {
     val pre = Pregex("hello")
@@ -54,6 +55,47 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     
     val explicit = Choice("apple", "orange")
     explicit.getMatches("apple banana orange") shouldBe List("apple", "orange")
+  }
+
+  it should "repeat a choice of character classes on very long input" in {
+    val text = "a1-" * 50000
+    stackSafe((AnyLetter | AnyDigit | AnyFrom("-")).oneOrMore.matches(text)) shouldBe true
+    stackSafe(Choice(AnyLetter, AnyDigit, AnyFrom("-")).oneOrMore.matches(text)) shouldBe true
+  }
+
+  it should "merge a choice of character classes into a single class" in {
+    (AnyLetter | AnyDigit).regex shouldBe "[[a-zA-Z]\\d]"
+    (AnyLetter | AnyDigit | AnyFrom("-")).regex shouldBe "[[a-zA-Z]\\d[\\-]]"
+    Choice(AnyDigit, AnyLetter | AnyFrom("-")).regex shouldBe "[\\d[a-zA-Z][\\-]]"
+  }
+
+  it should "not merge a choice with other patterns" in {
+    (AnyDigit | "a").regex shouldBe "(?:\\d)|(?:\\Qa\\E)"
+    (AnyDigit | Any).getMatches("1a.") shouldBe List("1", "a", ".")
+    Choice(AnyDigit, Choice()).matches("") shouldBe true
+  }
+
+  it should "match the same characters when character classes are merged" in {
+    val classes = List(
+      AnyDigit, AnyButDigit, AnyWordChar, AnyButWordChar, AnyLetter, AnyButLetter,
+      AnyLowercaseLetter, AnyButLowercaseLetter, AnyUppercaseLetter, AnyButUppercaseLetter,
+      AnyWhitespace, AnyButWhitespace, AnyFrom(""), AnyButFrom(""),
+      AnyFrom("a1&&^-] #"), AnyButFrom("a1&&^-] #")
+    )
+    val text = (0 to 0x17f).map(_.toChar).mkString
+    val modifiers = List[Pregex => Pregex](identity, _.ignoreCase, _.comments)
+
+    for (a <- classes; b <- classes; modify <- modifiers) {
+      val alternation = RawPregex(s"(?:${a.regex})|(?:${b.regex})")
+      withClue(s"$a | $b: ") {
+        modify(a | b).getMatches(text) shouldBe modify(alternation).getMatches(text)
+      }
+    }
+  }
+
+  it should "not offer negate on Any" in {
+    """AnyDigit.negate""" should compile
+    """Any.negate""" shouldNot typeCheck
   }
 
   it should "handle character classes" in {
