@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documented what custom `Pregex` implementations must return from `regex`.
 
 ### Removed
+- **`toRegex(flags)` and `r(flags)`**: Use the flag modifiers instead, e.g. `p.ignoreCase.multiline.toRegex`. The methods silently ignored `Pattern.LITERAL` and `Pattern.CANON_EQ`, which are still supported by `toPattern(flags)`.
 - `PregexStringOps`: Its `+` was never used, because `String` has its own.
 
 ### Fixed

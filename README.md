@@ -191,19 +191,19 @@ You can easily convert any `Pregex` pattern to a standard `scala.util.matching.R
 ```scala
 val p = AnyDigit.oneOrMore
 
-// 1. Convert to Regex verbatim
+// 1. Convert to a Scala Regex
 val scalaRegex: scala.util.matching.Regex = p.toRegex // or p.r
 
-// 2. Convert to Regex with compile-time Java Pattern flags
+// 2. Set flags with the modifiers described below
+val multiFlagRegex = p.ignoreCase.multiline.toRegex
+
+// 3. Convert to java.util.regex.Pattern, optionally with Java flags
 import java.util.regex.Pattern
-val caseInsensitiveRegex = p.toRegex(Pattern.CASE_INSENSITIVE) // or p.r(Pattern.CASE_INSENSITIVE)
-
-// 3. You can also pass multiple flags as varargs (combined automatically under the hood)
-val multiFlagRegex = p.toRegex(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
-
-// 4. Convert to java.util.regex.Pattern with compile-time flags
-val javaPattern = p.toPattern(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
+val javaPattern = p.toPattern
+val javaPatternWithFlags = p.toPattern(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
 ```
+
+`toRegex` and `r` don't take Java flags, because a Scala `Regex` can't support all of them. For `Pattern.LITERAL` and `Pattern.CANON_EQ`, which have no modifier, use `toPattern`.
 
 ### Regular Expression Flag Modifiers
 

@@ -434,31 +434,59 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     companionRaw.matches("Account #") shouldBe true
   }
 
-  it should "convert to Regex/Pattern with option flags using compilation methods (toRegex, toPattern, r)" in {
+  it should "convert to Regex with flag modifiers" in {
+    val pattern = Pregex("account") + AnyWhitespace.zeroOrMore + "#" + Capture(AnyDigit.oneOrMore)
+    val regex = pattern.ignoreCase.multiline.r
+
+    regex.findFirstIn("Account #1") shouldBe Some("Account #1")
+    "Account #1" match {
+      case regex(num) => num shouldBe "1"
+      case _ => fail("Should have matched 'Account #1'")
+    }
+  }
+
+  it should "only accept Java flags in toPattern" in {
+    """Pregex("a").toRegex""" should compile
+    """Pregex("a").r""" should compile
+    """Pregex("a").toPattern(java.util.regex.Pattern.LITERAL)""" should compile
+    """Pregex("a").toRegex(java.util.regex.Pattern.LITERAL)""" shouldNot typeCheck
+    """Pregex("a").r(java.util.regex.Pattern.LITERAL)""" shouldNot typeCheck
+  }
+
+  it should "compile to a Java Pattern with flags" in {
     import java.util.regex.Pattern
 
     val pattern = Pregex("account") + AnyWhitespace.zeroOrMore + "#"
-    val regex = pattern.toRegex(Pattern.CASE_INSENSITIVE)
-    
-    "Account #1" match {
-      case _ =>
-        regex.findFirstIn("Account #1") shouldBe Some("Account #")
-    }
-
-    // Test passing multiple flags as varargs (without needing bitwise OR operator)
-    val multiFlagRegex = pattern.toRegex(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
-    multiFlagRegex.findFirstIn("Account #1") shouldBe Some("Account #")
-
-    val patternWithCapture = Pregex("account") + AnyWhitespace.zeroOrMore + "#" + Capture(AnyDigit.oneOrMore)
-    val rWithFlags = patternWithCapture.r(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
-    "Account #1" match {
-      case rWithFlags(num) => num shouldBe "1"
-      case _ => fail("Should have matched 'Account #1'")
-    }
-
     val jPattern = pattern.toPattern(Pattern.CASE_INSENSITIVE, Pattern.COMMENTS)
-    (jPattern.flags() & Pattern.CASE_INSENSITIVE) shouldNot be(0)
-    (jPattern.flags() & Pattern.COMMENTS) shouldNot be(0)
+    jPattern.flags() shouldBe (Pattern.CASE_INSENSITIVE | Pattern.COMMENTS)
     jPattern.matcher("Account #").matches() shouldBe true
+
+    RawPregex("a.c").toPattern(Pattern.LITERAL).matcher("abc").matches() shouldBe false
+    RawPregex("a.c").toPattern(Pattern.LITERAL).matcher("a.c").matches() shouldBe true
+    // a-ring as a single character, matched against "a" with a combining ring
+    RawPregex("\u00e5").toPattern(Pattern.CANON_EQ).matcher("a\u030a").matches() shouldBe true
+  }
+
+  it should "have the same effect with a flag modifier as with the Java flag" in {
+    import java.util.regex.Pattern
+
+    // Each text is only found when the flag is set
+    val cases = List[(String, Pregex, Pregex => Pregex, List[Int], String)](
+      ("ignoreCase", RawPregex("a"), _.ignoreCase, List(Pattern.CASE_INSENSITIVE), "A"),
+      ("multiline", RawPregex("^b"), _.multiline, List(Pattern.MULTILINE), "a\nb"),
+      ("dotall", RawPregex("a.b"), _.dotall, List(Pattern.DOTALL), "a\nb"),
+      ("unicodeCase", RawPregex("\u00fc"), _.ignoreCase.unicodeCase,
+        List(Pattern.CASE_INSENSITIVE, Pattern.UNICODE_CASE), "\u00dc"),
+      ("comments", RawPregex("a b # comment"), _.comments, List(Pattern.COMMENTS), "ab"),
+      ("unicodeCharClass", RawPregex("\\w"), _.unicodeCharClass, List(Pattern.UNICODE_CHARACTER_CLASS), "\u00e1"),
+      ("unixLines", RawPregex("a.b"), _.unixLines, List(Pattern.UNIX_LINES), "a\rb")
+    )
+    cases.foreach { case (name, pre, modifier, flags, text) =>
+      withClue(s"$name: ") {
+        pre.toRegex.findFirstIn(text) shouldBe None
+        pre.toPattern(flags: _*).matcher(text).find() shouldBe true
+        modifier(pre).toRegex.findFirstIn(text) should not be empty
+      }
+    }
   }
 }
