@@ -176,12 +176,6 @@ case class RawPregex(value: String) extends Pregex {
   override private[core] def grouped: String = s"(?:$value)"
 }
 
-/** Same as [[RawPregex]]. */
-case class RegexLiteral(value: String) extends Pregex {
-  override def regex: String = value
-  override private[core] def grouped: String = s"(?:$value)"
-}
-
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
   override def regex: String = left.grouped + right.grouped
 }

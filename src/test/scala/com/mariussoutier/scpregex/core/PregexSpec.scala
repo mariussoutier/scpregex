@@ -347,8 +347,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     pre.getMatches("!a !b") shouldBe List()
   }
 
-  it should "keep a RegexLiteral alternation together in a concatenation" in {
-    val pre = Pregex("<") + RegexLiteral("a|b") + ">"
+  it should "keep a raw alternation together between two patterns" in {
+    val pre = Pregex("<") + RawPregex("a|b") + ">"
     pre.getMatches("<a> <b>") shouldBe List("<a>", "<b>")
     pre.getMatches("<a! !b>") shouldBe List()
   }
@@ -485,15 +485,11 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   }
 
 
-  it should "allow raw regular expression strings using escape-free constructors (RawPregex, RegexLiteral, Pregex.raw)" in {
+  it should "allow raw regular expression strings using escape-free constructors (RawPregex, Pregex.raw)" in {
     val rawPat = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
     rawPat.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
     rawPat.matches("Account #") shouldBe true
     rawPat.matches("account #") shouldBe true
-
-    val litPat = RegexLiteral("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    litPat.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
-    litPat.matches("Account #") shouldBe true
 
     val companionRaw = Pregex.raw("(?i)account") + AnyWhitespace.zeroOrMore + "#"
     companionRaw.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"

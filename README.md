@@ -252,7 +252,6 @@ val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
 To use an existing regex, or a regex feature the DSL doesn't cover, without escaping its metacharacters, use the escape-free constructors:
 
 - `RawPregex(value)`
-- `RegexLiteral(value)`
 - `Pregex.raw(value)`
 
 ```scala
