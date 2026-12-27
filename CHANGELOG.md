@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [2.0.0] - 2026-12-27
+
 ### Added
 - **`replaceAll`**: Replaces all matches with a replacement that can refer to captured groups, such as `$1` or `${name}`.
 - **Scala Steward**: A weekly GitHub Actions workflow opens pull requests for dependency updates. Scala 3 is pinned to the 3.3 LTS line.

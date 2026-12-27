@@ -19,7 +19,7 @@ A human-readable, programmable regular expression library for Scala. Ported from
 Add the following to your `build.sbt`:
 
 ```scala
-libraryDependencies += "com.mariussoutier" %% "scpregex" % "1.1.2"
+libraryDependencies += "com.mariussoutier" %% "scpregex" % "2.0.0"
 ```
 
 ## Quick Start
