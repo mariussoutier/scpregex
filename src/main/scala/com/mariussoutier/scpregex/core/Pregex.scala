@@ -33,7 +33,13 @@ trait Pregex {
   }
   def +(other: String): Pregex = if (other.isEmpty) this else this + Literal(other)
   def |(other: Pregex): Pregex = Choice(this, other)
-  def |(other: String): Pregex = if (other.isEmpty) this else Choice(this, Literal(other))
+  /**
+   * Matches this pattern or the string.
+   *
+   * An empty string is a branch as well: `p | ""` matches `p` or nothing, so `getMatches` also returns empty matches.
+   * If that is intended, prefer [[optional]]. Otherwise, check strings that can be empty at runtime.
+   */
+  def |(other: String): Pregex = this | Literal(other)
 
   def optional: Quantifier = Optional(this)
   def oneOrMore: Quantifier = OneOrMore(this)

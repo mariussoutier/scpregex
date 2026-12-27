@@ -57,6 +57,33 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     explicit.getMatches("apple banana orange") shouldBe List("apple", "orange")
   }
 
+  it should "keep an empty branch in a choice" in {
+    val suffix = ""
+    val patterns = List(
+      Pregex("cat") | "",
+      Pregex("cat") | suffix,
+      Pregex("cat") | Pregex(suffix),
+      Choice("cat", "")
+    )
+    patterns.map(_.regex).distinct should have size 1
+    patterns.filterNot(_.matches("cat")) shouldBe empty
+    patterns.filterNot(_.matches("")) shouldBe empty
+    patterns.filter(_.matches("dog")) shouldBe empty
+    patterns.map(_.getMatches("a cat")).distinct shouldBe List(List("", "", "cat", ""))
+  }
+
+  it should "make a part optional with an empty branch" in {
+    val alternativeUnit = ""
+    val number = AnyDigit.oneOrMore + (Pregex("px") | alternativeUnit)
+    List("12", "12px").filterNot(number.matches) shouldBe empty
+    List("px", "12p", "12em").filter(number.matches) shouldBe empty
+  }
+
+  it should "ignore an empty string in a concatenation" in {
+    (Pregex("cat") + "").regex shouldBe Pregex("cat").regex
+    (AnyDigit + "").regex shouldBe AnyDigit.regex
+  }
+
   it should "repeat a choice of character classes on very long input" in {
     val text = "a1-" * 50000
     stackSafe((AnyLetter | AnyDigit | AnyFrom("-")).oneOrMore.matches(text)) shouldBe true

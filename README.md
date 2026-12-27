@@ -172,6 +172,15 @@ Without the wrapper, it depends on the Scala version:
 
 Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
 
+An empty string changes nothing when it is concatenated, but it is a branch of its own in an alternation:
+
+```scala
+Pregex("cat") + ""  // matches "cat"
+Pregex("cat") | ""  // matches "cat" or nothing, like Choice("cat", "")
+```
+
+With an empty branch, `getMatches` also returns empty matches: `(Pregex("cat") | "").getMatches("a cat")` returns `List("", "", "cat", "")`. If a string can be empty at runtime, for example because it comes from a configuration, check it before using it with `|`. If you want "p or nothing", `p.optional` is clearer.
+
 ### Matching Methods
 
 The `Pregex` trait provides several methods for interacting with text:
@@ -338,7 +347,8 @@ If you are an AI agent using this library, please keep the following in mind to 
    import com.mariussoutier.scpregex.core.Pregex._
    ```
 3. **Regex Conversion:** To bridge with standard Scala tools, use `.regex.r`.
-4. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
+4. **Empty Strings in Alternations:** `p | ""` matches `p` or nothing, it doesn't ignore the empty string. Use `p.optional` if that is intended, and check strings that can be empty at runtime before passing them to `|` or `Choice`.
+5. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
 
 ## License
 

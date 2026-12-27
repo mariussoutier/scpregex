@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PregexStringOps`: Its `+` was never used, because `String` has its own.
 
 ### Fixed
+- **Empty branch in `|`**: `p | ""` now matches `p` or nothing, like `Choice(p, "")`. Previously the empty branch was silently dropped.
 - **Trailing newline in `Essentials`**: `findIn`, `getMatches` etc. no longer accept a line break after the value.
 - **Stack overflow on long input**: A choice of character classes, such as `AnyLetter | AnyDigit`, now compiles to a single class. Previously, repeating it threw a `StackOverflowError` on long input, for example in `Essentials.Email` with several thousand characters.
 - **Special characters in `AnyFrom` and `AnyButFrom`**: `&&` is now matched literally instead of as a set intersection, and whitespace and `#` work together with `.comments`.
