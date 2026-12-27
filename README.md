@@ -309,14 +309,22 @@ The compiler can't catch this where a method accepts a `String`. `AnyDigit + (":
 
 The library includes some pre-defined patterns in `com.mariussoutier.scpregex.meta.Essentials`:
 
-- `IPv4()`: Matches an IPv4 address.
-- `HttpUrl()`: Matches a web URL.
-- Email
-- HexColor
-- Date
-- Time
-- Uuid
+- `IPv4()`: An IPv4 address with octets from 0 to 255, without leading zeros.
+- `HttpUrl()`: A web URL with any top-level domain, and optionally a port, path, query and fragment. `captureDomain = true` captures the domain name.
+- `Email()`: An email address.
+- `HexColor()`: A color code such as `#abc` or `#AABBCC`.
+- `Date()`: A date as `YYYY-MM-DD`. The length of the month is not checked, so `2026-02-30` matches. Use `LocalDate.parse` to validate dates.
+- `Time()`: A 24-hour time as `HH:MM`, or as `HH:MM:SS` with `includeSeconds = true`.
+- `Uuid()`: A UUID.
 - and more to come...
+
+By default, the whole input has to match, even with `.multiline`. Use `isExtensible = true` to combine a pattern with others or to find it within a text. You then need to add the boundaries yourself, for example to match line by line:
+
+```scala
+(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.getMatches(text)
+```
+
+Without boundaries, an extensible pattern can match a part of an invalid value, such as `192.168.1.25` in `192.168.1.256`. An extensible `HttpUrl` with a path extends to the next whitespace, so it includes punctuation after the URL, such as the dot in `see https://google.com/docs.`
 
 ## For Coding Agents
 

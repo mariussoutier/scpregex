@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An inline flag only applies within the raw pattern. `Pregex.raw("(?i)") + "abc"` is now case-sensitive, use `Pregex("abc").ignoreCase` instead.
   - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` can no longer be assembled into a regex.
 - **Flag modifiers are scoped**: `ignoreCase`, `multiline`, `dotall` and the other flag modifiers now compile to `(?i:...)` instead of `(?i)...`. Code that relied on a flag carrying over to later patterns needs to apply it to the whole pattern: `(a + b).ignoreCase` instead of `a.ignoreCase + b`.
+- **Stricter `Essentials`**:
+  - `IPv4` only accepts octets from 0 to 255 without leading zeros.
+  - `Date` and `Time` reject values that are out of range, such as `2026-13-01` or `24:00`. The length of the month is not checked.
+  - `HttpUrl` and `Email` reject malformed domains such as `a..b.com` or `a-.com`, and domain parts longer than 63 characters.
+  - The patterns always match the whole input, so `.multiline` no longer makes them match line by line. Use `isExtensible = true` with `MatchStart` and `MatchEnd` for that.
+- **`Essentials.HttpUrl` accepts more URLs**: Any top-level domain, domain names with fewer than three characters, and an optional port, path, query and fragment.
 - Documented what custom `Pregex` implementations must return from `regex`.
 
 ### Removed
@@ -33,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PregexStringOps`: Its `+` was never used, because `String` has its own.
 
 ### Fixed
+- **Trailing newline in `Essentials`**: `findIn`, `getMatches` etc. no longer accept a line break after the value.
 - **Stack overflow on long input**: A choice of character classes, such as `AnyLetter | AnyDigit`, now compiles to a single class. Previously, repeating it threw a `StackOverflowError` on long input, for example in `Essentials.Email` with several thousand characters.
 - **Special characters in `AnyFrom` and `AnyButFrom`**: `&&` is now matched literally instead of as a set intersection, and whitespace and `#` work together with `.comments`.
 - **Empty character sets**: `AnyFrom("")` now never matches and `AnyButFrom("")` matches every character, including line breaks. Previously both threw a `PatternSyntaxException`.
