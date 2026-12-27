@@ -455,6 +455,19 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     pre.ignoreCase.matches("A") shouldBe true
   }
 
+  it should "support raw patterns with a trailing comment that end with a line break" in {
+    val pre = RawPregex("(?x)a # note\n")
+    (pre + "b").matches("ab") shouldBe true
+    pre.capture.matches("a") shouldBe true
+    pre.oneOrMore.matches("aa") shouldBe true
+    (RawPregex("a # note\n") + "b").comments.matches("ab") shouldBe true
+  }
+
+  it should "combine any number of flags into one group" in {
+    Pregex("a").ignoreCase.multiline.dotall.regex shouldBe "(?ims:\\Qa\\E)"
+    Pregex("a").ignoreCase.multiline.dotall.unicodeCase.ignoreCase.regex shouldBe "(?imsu:\\Qa\\E)"
+  }
+
   it should "support dotall, unicodeCase, comments, unicodeCharClass, and unixLines flag modifiers" in {
     // 1. dotall (?s)
     val dotallPat = (Pregex("a") + Any + "b").dotall

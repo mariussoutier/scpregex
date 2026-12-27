@@ -26,11 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Raw patterns are complete patterns**: `RawPregex` and `Pregex.raw` are now always grouped when combined with other patterns. This can affect existing code:
   - An inline flag only applies within the raw pattern. `Pregex.raw("(?i)") + "abc"` is now case-sensitive, use `Pregex("abc").ignoreCase` instead.
   - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` can no longer be assembled into a regex.
+  - In comments mode, a raw pattern whose last line has a comment must end with a line break: `Pregex.raw("(?x)a # note\n")`.
 - **Flag modifiers are scoped**: `ignoreCase`, `multiline`, `dotall` and the other flag modifiers now compile to `(?i:...)` instead of `(?i)...`. Code that relied on a flag carrying over to later patterns needs to apply it to the whole pattern: `(a + b).ignoreCase` instead of `a.ignoreCase + b`.
+  - Chained modifiers are combined into one group, such as `(?ims:...)`.
 - **Stricter `Essentials`**:
   - `IPv4` only accepts octets from 0 to 255 without leading zeros.
   - `Date` and `Time` reject values that are out of range, such as `2026-13-01` or `24:00`. The length of the month is not checked.
-  - `HttpUrl` and `Email` reject malformed domains such as `a..b.com` or `a-.com`, and domain parts longer than 63 characters.
+  - `HttpUrl` and `Email` reject malformed domains such as `a..b.com` or `a-.com`, and domain parts longer than 63 characters, including the top-level domain.
   - The patterns always match the whole input, so `.multiline` no longer makes them match line by line. Use `isExtensible = true` with `MatchStart` and `MatchEnd` for that.
 - **`Essentials.HttpUrl` accepts more URLs**: Any top-level domain, domain names with fewer than three characters, and an optional port, path, query and fragment.
 - **`replace` inserts the replacement literally**: `$` and `\` no longer have a special meaning, as in `String.replace`. Previously `"$5"` threw an exception and backslashes were removed. Use the new `replaceAll` to insert captured groups: with `replace`, `$1` is now inserted as text.

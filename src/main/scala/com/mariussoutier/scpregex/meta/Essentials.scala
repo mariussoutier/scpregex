@@ -24,11 +24,11 @@ object Essentials {
   private val domainLabel = alphanum + ((alphanum | AnyFrom("-")).atMost(61) + alphanum).optional
 
   /**
-   * Any top-level domain, either letters or an encoded international one such as `xn--p1ai`.
+   * Any top-level domain with up to 63 characters, either letters or an encoded international one such as `xn--p1ai`.
    * This is not a list of the existing ones, because new ones are added over time.
    */
   private val topLevelDomain =
-    (Pregex("xn--") + (alphanum | AnyFrom("-")).atMost(58) + alphanum) | AnyLetter.atLeast(2)
+    (Pregex("xn--") + (alphanum | AnyFrom("-")).atMost(58) + alphanum) | AnyLetter.atLeastAtMost(2, 63)
 
   /** Everything before the top-level domain. The number of labels is limited by the maximum length of a domain. */
   private val domainName = domainLabel + (Pregex(".") + domainLabel).atMost(125)

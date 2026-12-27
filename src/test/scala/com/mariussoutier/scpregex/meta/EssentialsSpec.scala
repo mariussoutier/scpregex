@@ -149,6 +149,14 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     stackSafe(Essentials.Email().matches("a" * 100000)) shouldBe false
   }
 
+  "Essentials.HttpUrl and Essentials.Email" should "limit the top-level domain to 63 characters" in {
+    val patterns = List(Essentials.HttpUrl() -> "https://example.", Essentials.Email() -> "user@example.")
+    patterns.foreach { case (pattern, prefix) =>
+      pattern.matches(prefix + "a" * 63) shouldBe true
+      pattern.matches(prefix + "a" * 64) shouldBe false
+    }
+  }
+
   "Essentials.HexColor" should "match valid hex color codes" in {
     val hex = Essentials.HexColor()
     hex.matches("#abc") shouldBe true

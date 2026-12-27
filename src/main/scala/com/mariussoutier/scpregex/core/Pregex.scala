@@ -153,9 +153,17 @@ case class Literal(value: String) extends Pregex {
 
 /** Applies one or more flags to the given pattern only, not to patterns that are added afterwards. */
 case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
-  override def regex: String = pattern match {
-    case InlineFlag(inner, otherFlags) => scoped((otherFlags + flag).distinct, inner)
-    case _ => scoped(flag, pattern)
+  override def regex: String = {
+    val (flags, inner) = flattened
+    scoped(flags.distinct, inner)
+  }
+
+  /** All directly nested flags, innermost first, and the pattern they apply to. */
+  private def flattened: (String, Pregex) = pattern match {
+    case nested: InlineFlag =>
+      val (flags, inner) = nested.flattened
+      (flags + flag, inner)
+    case _ => (flag, pattern)
   }
 
   private def scoped(flags: String, p: Pregex): String = {
@@ -170,6 +178,9 @@ case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
  *
  * The value must be a complete regex. It is treated as one unit and grouped when combined with other patterns,
  * so fragments such as `"(a"` or `"+"` don't work, and an inline flag such as `"(?i)"` only applies within the value.
+ *
+ * In comments mode, end the value with a line break if its last line has a comment: `"(?x)a # note\n"`. Otherwise the
+ * comment also covers the parenthesis that closes the group, and the combined pattern doesn't compile.
  */
 case class RawPregex(value: String) extends Pregex {
   override def regex: String = value

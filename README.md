@@ -264,6 +264,7 @@ A raw pattern must be a **complete** regex. It is treated as one unit and groupe
 - `Pregex.raw("a|b") + "c"` matches `ac` or `bc`.
 - Inline flags only apply within the raw pattern. `Pregex.raw("(?i)") + "abc"` stays case-sensitive, use `Pregex("abc").ignoreCase` instead.
 - Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` don't work.
+- In comments mode, end the value with a line break if its last line has a comment: `Pregex.raw("(?x)a # note\n")`. Otherwise the comment also covers the parenthesis that closes the group, and the combined pattern throws a `PatternSyntaxException`.
 
 ### Custom Patterns
 
