@@ -357,7 +357,7 @@ If you are an AI agent using this library, please keep the following in mind to 
    import com.mariussoutier.scpregex.core._
    import com.mariussoutier.scpregex.core.Pregex._
    ```
-3. **Regex Conversion:** To bridge with standard Scala tools, use `.regex.r`.
+3. **Regex Conversion:** To bridge with standard Scala tools, use `.toRegex` or `.r`. For a `java.util.regex.Pattern`, use `.toPattern`.
 4. **Empty Strings in Alternations:** `p | ""` matches `p` or nothing, it doesn't ignore the empty string. Use `p.optional` if that is intended, and check strings that can be empty at runtime before passing them to `|` or `Choice`.
 5. **Replacing Matches:** `replace` inserts the replacement literally, `replaceAll` interprets `$1`, `${name}` and `\`, as in `java.lang.String`. Use `replace` for text that is only known at runtime, and `replaceAll` only to insert captured groups.
 6. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
