@@ -1,9 +1,31 @@
 package com.mariussoutier.scpregex.core
 
-import java.util.regex.Pattern
+import java.util.regex.{Matcher, Pattern}
 
+/**
+ * A regular expression that can be combined with others.
+ *
+ * Every `Pregex` is a complete pattern: it is valid on its own and keeps its meaning wherever it is placed.
+ * If you implement this trait yourself, see [[regex]] for what that requires.
+ */
 trait Pregex {
+  /**
+   * The underlying regex string.
+   *
+   * Combinators such as `+` and `followedBy` insert this string next to other regex parts without grouping it,
+   * because they can't know the structure of a custom implementation. Implementations must therefore:
+   *
+   *  - return a complete regex, not a fragment such as `"(a"` or `"+"`
+   *  - wrap a top-level alternation in a group: `"(?:a|b)"` instead of `"a|b"`
+   *  - limit inline flags to a group: `"(?i:a)"` instead of `"(?i)a"`
+   *  - always return the same value, since the compiled pattern is cached
+   *
+   * To use an existing regex string, prefer [[RawPregex]], which is grouped automatically.
+   */
   def regex: String
+
+  /** The regex in a form that can safely be placed next to other regex parts. */
+  private[core] def grouped: String = regex
 
   def +(other: Pregex): Pregex = (this, other) match {
     case (Literal(a), Literal(b)) => Literal(a + b)
@@ -11,18 +33,21 @@ trait Pregex {
   }
   def +(other: String): Pregex = if (other.isEmpty) this else this + Literal(other)
   def |(other: Pregex): Pregex = Choice(this, other)
-  def |(other: String): Pregex = if (other.isEmpty) this else Choice(this, Literal(other))
+  /**
+   * Matches this pattern or the string.
+   *
+   * An empty string is a branch as well: `p | ""` matches `p` or nothing, so `getMatches` also returns empty matches.
+   * If that is intended, prefer [[optional]]. Otherwise, check strings that can be empty at runtime.
+   */
+  def |(other: String): Pregex = this | Literal(other)
 
-  def optional: Pregex = Optional(this)
-  def oneOrMore: Pregex = OneOrMore(this)
-  def zeroOrMore: Pregex = ZeroOrMore(this)
-  def exactly(n: Int): Pregex = Exactly(this, n)
-  def atLeast(n: Int): Pregex = AtLeast(this, n)
-  def atMost(n: Int): Pregex = AtMost(this, n)
-  def atLeastAtMost(n: Int, m: Int): Pregex = AtLeastAtMost(this, n, m)
-
-  def nonGreedy: Pregex = NonGreedy(this)
-  def possessive: Pregex = Possessive(this)
+  def optional: Quantifier = Optional(this)
+  def oneOrMore: Quantifier = OneOrMore(this)
+  def zeroOrMore: Quantifier = ZeroOrMore(this)
+  def exactly(n: Int): Quantifier = Exactly(this, n)
+  def atLeast(n: Int): Quantifier = AtLeast(this, n)
+  def atMost(n: Int): Quantifier = AtMost(this, n)
+  def atLeastAtMost(n: Int, m: Int): Quantifier = AtLeastAtMost(this, n, m)
 
   def followedBy(assertion: Pregex): Pregex = FollowedBy(this, assertion)
   def followedBy(assertion: String): Pregex = FollowedBy(this, Literal(assertion))
@@ -49,29 +74,13 @@ trait Pregex {
   def unicodeCharClass: Pregex = InlineFlag(this, "U")
   def unixLines: Pregex = InlineFlag(this, "d")
 
-  private def flagsToInline(flags: Int): String = {
-    val sb = new java.lang.StringBuilder
-    if ((flags & Pattern.CASE_INSENSITIVE) != 0) sb.append('i')
-    if ((flags & Pattern.MULTILINE) != 0) sb.append('m')
-    if ((flags & Pattern.DOTALL) != 0) sb.append('s')
-    if ((flags & Pattern.UNICODE_CASE) != 0) sb.append('u')
-    if ((flags & Pattern.COMMENTS) != 0) sb.append('x')
-    if ((flags & Pattern.UNICODE_CHARACTER_CLASS) != 0) sb.append('U')
-    if ((flags & Pattern.UNIX_LINES) != 0) sb.append('d')
-    sb.toString()
-  }
-
+  /** Converts to a Scala `Regex`. To set flags, use the modifiers, e.g. `pattern.ignoreCase.multiline.toRegex`. */
   def toRegex: scala.util.matching.Regex = new scala.util.matching.Regex(regex)
-  def toRegex(flags: Int*): scala.util.matching.Regex = {
-    val combinedFlags = flags.foldLeft(0)(_ | _)
-    val inline = flagsToInline(combinedFlags)
-    if (inline.isEmpty) new scala.util.matching.Regex(regex)
-    else new scala.util.matching.Regex(s"(?$inline)$regex")
-  }
+  /** Same as [[toRegex]]. */
   def r: scala.util.matching.Regex = toRegex
-  def r(flags: Int*): scala.util.matching.Regex = toRegex(flags: _*)
 
   def toPattern: java.util.regex.Pattern = compiledPattern
+  /** Compiles with Java flags, including `LITERAL` and `CANON_EQ`, which have no modifier. */
   def toPattern(flags: Int*): java.util.regex.Pattern = {
     Pattern.compile(regex, flags.foldLeft(0)(_ | _))
   }
@@ -94,7 +103,23 @@ trait Pregex {
     compiledPattern.split(text).toList
   }
 
+  /**
+   * Replaces all matches with the literal replacement, so `$` and `\` have no special meaning.
+   *
+   * To insert captured groups, use [[replaceAll]]. The two differ in the same way as in `java.lang.String`.
+   */
   def replace(text: String, replacement: String): String = {
+    compiledPattern.matcher(text).replaceAll(Matcher.quoteReplacement(replacement))
+  }
+
+  /**
+   * Replaces all matches with a replacement that can refer to captured groups, like Java's `Matcher.replaceAll`.
+   *
+   * A dollar sign followed by an index, or by a name in curly braces, inserts that group. Index 0 is the whole match.
+   * A backslash makes the next character literal. An invalid reference throws an exception as soon as there is a match,
+   * so use [[replace]] for text that is only known at runtime.
+   */
+  def replaceAll(text: String, replacement: String): String = {
     compiledPattern.matcher(text).replaceAll(replacement)
   }
 
@@ -126,44 +151,71 @@ case class Literal(value: String) extends Pregex {
   }
 }
 
+/** Applies one or more flags to the given pattern only, not to patterns that are added afterwards. */
 case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
-  override def regex: String = pattern match {
-    case InlineFlag(inner, otherFlags) =>
-      val combined = (otherFlags + flag).distinct
-      s"(?$combined)${inner.regex}"
-    case _ =>
-      s"(?$flag)${pattern.regex}"
+  override def regex: String = {
+    val (flags, inner) = flattened
+    scoped(flags.distinct, inner)
+  }
+
+  /** All directly nested flags, innermost first, and the pattern they apply to. */
+  private def flattened: (String, Pregex) = pattern match {
+    case nested: InlineFlag =>
+      val (flags, inner) = nested.flattened
+      (flags + flag, inner)
+    case _ => (flag, pattern)
+  }
+
+  private def scoped(flags: String, p: Pregex): String = {
+    // In comments mode, a trailing comment would otherwise swallow the closing parenthesis
+    val end = if (flags.contains('x')) "\n)" else ")"
+    s"(?$flags:${p.regex}$end"
   }
 }
 
+/**
+ * An existing regex string that is used without escaping.
+ *
+ * The value must be a complete regex. It is treated as one unit and grouped when combined with other patterns,
+ * so fragments such as `"(a"` or `"+"` don't work, and an inline flag such as `"(?i)"` only applies within the value.
+ *
+ * In comments mode, end the value with a line break if its last line has a comment: `"(?x)a # note\n"`. Otherwise the
+ * comment also covers the parenthesis that closes the group, and the combined pattern doesn't compile.
+ */
 case class RawPregex(value: String) extends Pregex {
   override def regex: String = value
-}
-
-case class RegexLiteral(value: String) extends Pregex {
-  override def regex: String = value
+  override private[core] def grouped: String = s"(?:$value)"
 }
 
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
-  override def regex: String = {
-    def wrap(p: Pregex): String = p match {
-      case _: Choice => s"(?:${p.regex})"
-      case _ => p.regex
-    }
-    wrap(left) + wrap(right)
-  }
+  override def regex: String = left.grouped + right.grouped
 }
 
 case class Choice(patterns: Pregex*) extends Pregex {
   override def regex: String = {
     if (patterns.isEmpty) ""
     else if (patterns.size == 1) patterns.head.regex
-    else patterns.map(p => s"(?:${p.regex})").mkString("|")
+    else characterClasses match {
+      case Some(classes) => classes.map(_.regex).mkString("[", "", "]")
+      case None => patterns.map(p => s"(?:${p.regex})").mkString("|")
+    }
   }
+
+  /** The branches, including those of nested choices, if all of them are character classes. */
+  private def characterClasses: Option[Seq[CharacterClass]] =
+    if (patterns.isEmpty) None
+    else patterns.foldLeft(Option(Seq.empty[CharacterClass])) {
+      case (Some(classes), c: CharacterClass) => Some(classes :+ c)
+      case (Some(classes), c: Choice) => c.characterClasses.map(classes ++ _)
+      case _ => None
+    }
+
+  override private[core] def grouped: String = s"(?:$regex)"
 }
 
 object Pregex {
   def apply(pattern: String): Pregex = Literal(pattern)
+  /** Uses an existing, complete regex without escaping it, see [[RawPregex]]. */
   def raw(pattern: String): Pregex = RawPregex(pattern)
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
@@ -173,10 +225,11 @@ object Pregex {
 
   import scala.language.implicitConversions
 
-  implicit def stringToPregex(s: String): Pregex = Literal(s)
-
-  implicit class PregexStringOps(private val s: String) extends AnyVal {
-    def +(other: Pregex): Pregex = Literal(s) + other
-    def |(other: Pregex): Pregex = Literal(s) | other
-  }
+  /**
+   * Converts string literals, so that `Choice("a", "b")` works.
+   *
+   * Computed strings are not converted, because `":" + AnyDigit` is a plain `String` in Scala
+   * and would silently become literal text. Use `Pregex(s)` for those, and `Pregex(":") + AnyDigit`.
+   */
+  implicit def stringToPregex[S <: String with Singleton](s: S): Pregex = Literal(s)
 }

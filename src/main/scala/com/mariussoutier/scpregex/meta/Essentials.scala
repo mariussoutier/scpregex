@@ -3,24 +3,71 @@ package com.mariussoutier.scpregex.meta
 import com.mariussoutier.scpregex.core._
 import com.mariussoutier.scpregex.core.Pregex._
 
+/**
+ * Pre-defined patterns for common formats.
+ *
+ * By default, a pattern only matches if the whole input has the given format. This is independent of `.multiline`.
+ *
+ * With `isExtensible = true`, a pattern can be combined with others or found within a longer text. It has no
+ * boundaries then, so it can also match a part of an invalid value: `IPv4(isExtensible = true)` finds `192.168.1.25`
+ * in `192.168.1.256`. Add the boundaries that fit your text, for example `WordBoundary`, or `MatchStart` and
+ * `MatchEnd` together with `.multiline` to match line by line.
+ */
 object Essentials {
+  private val alphanum = AnyLetter | AnyDigit
+  private val hexDigit = AnyDigit | AnyFrom("abcdefABCDEF")
+
+  /** A number from 00 to 59. */
+  private val sixty = AnyFrom("012345") + AnyDigit
+
+  /** A part of a domain name: 1 to 63 letters, digits and hyphens, without a hyphen at the start or end. */
+  private val domainLabel = alphanum + ((alphanum | AnyFrom("-")).atMost(61) + alphanum).optional
+
+  /**
+   * Any top-level domain with up to 63 characters, either letters or an encoded international one such as `xn--p1ai`.
+   * This is not a list of the existing ones, because new ones are added over time.
+   */
+  private val topLevelDomain =
+    (Pregex("xn--") + (alphanum | AnyFrom("-")).atMost(58) + alphanum) | AnyLetter.atLeastAtMost(2, 63)
+
+  /** Everything before the top-level domain. The number of labels is limited by the maximum length of a domain. */
+  private val domainName = domainLabel + (Pregex(".") + domainLabel).atMost(125)
+
+  private def complete(pattern: Pregex, isExtensible: Boolean): Pregex =
+    if (isExtensible) pattern else InputStart + pattern + InputEnd
+
+  /**
+   * Matches an IPv4 address. Every octet must be between 0 and 255, without leading zeros.
+   */
   def IPv4(isExtensible: Boolean = false): Pregex = {
-    val octet = AnyDigit.atLeastAtMost(1, 3)
-    val pattern = octet + "." + octet + "." + octet + "." + octet
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
+    // Longer alternatives come first, otherwise an extensible pattern would stop after the first digit
+    val octet = Choice(
+      Pregex("25") + AnyFrom("012345"),
+      Pregex("2") + AnyFrom("01234") + AnyDigit,
+      Pregex("1") + AnyDigit.exactly(2),
+      AnyFrom("123456789").optional + AnyDigit
+    )
+    complete(octet + (Pregex(".") + octet).exactly(3), isExtensible)
   }
 
+  /**
+   * Matches an HTTP or HTTPS URL. The protocol, `www.`, port, path, query and fragment are optional.
+   *
+   * The top-level domain is not checked for existence. IP addresses and hosts without a top-level domain, such as
+   * `localhost`, don't match.
+   *
+   * The path, query and fragment extend to the next whitespace. With `isExtensible = true`, they therefore include
+   * punctuation that follows the URL in a text: `see https://google.com/docs.` finds `https://google.com/docs.`.
+   *
+   * @param captureDomain captures the domain without `www.` and the top-level domain, e.g. `google`
+   */
   def HttpUrl(captureDomain: Boolean = false, isExtensible: Boolean = false): Pregex = {
-    val httpProtocol = Optional(Pregex("http") + Optional("s") + "://")
-    val www = Optional(Pregex("www."))
-    val alphanum = AnyLetter | AnyDigit
-    val domainName = alphanum + (alphanum | AnyFrom("-.")).atLeastAtMost(1, 61) + alphanum
-    val tld = Pregex(".") + Choice("com", "org", "net", "edu", "gov", "io")
-    
-    val domainPattern = if (captureDomain) Capture(domainName) else domainName
-    val pattern = httpProtocol + www + domainPattern + tld
-    
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
+    val httpProtocol = (Pregex("http") + Optional("s") + "://").optional
+    val www = Optional("www.")
+    val domain = if (captureDomain) domainName.capture else domainName
+    val port = (Pregex(":") + AnyDigit.atLeastAtMost(1, 5)).optional
+    val pathQueryFragment = (AnyFrom("/?#") + AnyButWhitespace.zeroOrMore).optional
+    complete(httpProtocol + www + domain + "." + topLevelDomain + port + pathQueryFragment, isExtensible)
   }
 
   /**
@@ -28,50 +75,43 @@ object Essentials {
    * Based on a simplified version of RFC 5322.
    */
   def Email(isExtensible: Boolean = false): Pregex = {
-    val user = (AnyLetter | AnyDigit | AnyFrom("._%+-")).oneOrMore
-    val domain = (AnyLetter | AnyDigit | AnyFrom(".-")).oneOrMore
-    val tld = AnyLetter.atLeast(2)
-    val pattern = user + "@" + domain + "." + tld
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
+    val user = (alphanum | AnyFrom("._%+-")).oneOrMore
+    complete(user + "@" + domainName + "." + topLevelDomain, isExtensible)
   }
 
   /**
    * Matches a hexadecimal color code (e.g., #abc, #AABBCC).
    */
-  def HexColor(isExtensible: Boolean = false): Pregex = {
-    val hexDigit = AnyDigit | AnyFrom("abcdefABCDEF")
-    val pattern = Pregex("#") + (hexDigit.exactly(6) | hexDigit.exactly(3)).group
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
-  }
-  
+  def HexColor(isExtensible: Boolean = false): Pregex =
+    complete(Pregex("#") + (hexDigit.exactly(6) | hexDigit.exactly(3)), isExtensible)
+
   /**
-   * Matches an ISO 8601 date (YYYY-MM-DD).
+   * Matches an ISO 8601 date (YYYY-MM-DD) with a month from 01 to 12 and a day from 01 to 31.
+   *
+   * The length of the month is not checked, so `2026-02-30` matches. Use `java.time.LocalDate.parse` to validate dates.
    */
   def Date(isExtensible: Boolean = false): Pregex = {
+    val oneToNine = AnyFrom("123456789")
     val year = AnyDigit.exactly(4)
-    val month = AnyDigit.exactly(2)
-    val day = AnyDigit.exactly(2)
-    val pattern = year + "-" + month + "-" + day
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
+    val month = (Pregex("0") + oneToNine) | (Pregex("1") + AnyFrom("012"))
+    val day = Choice(Pregex("0") + oneToNine, AnyFrom("12") + AnyDigit, Pregex("3") + AnyFrom("01"))
+    complete(year + "-" + month + "-" + day, isExtensible)
   }
 
   /**
-   * Matches a 24-hour time (HH:MM or HH:MM:SS).
+   * Matches a 24-hour time from 00:00 to 23:59.
+   *
+   * @param includeSeconds matches HH:MM:SS if true, HH:MM if false
    */
   def Time(includeSeconds: Boolean = false, isExtensible: Boolean = false): Pregex = {
-    val hours = AnyDigit.exactly(2)
-    val minutes = AnyDigit.exactly(2)
-    val seconds = AnyDigit.exactly(2)
-    val pattern = hours + ":" + minutes + (if (includeSeconds) Pregex(":") + seconds else Pregex("")).group
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
+    val hours = (AnyFrom("01") + AnyDigit) | (Pregex("2") + AnyFrom("0123"))
+    val hoursAndMinutes = hours + ":" + sixty
+    complete(if (includeSeconds) hoursAndMinutes + ":" + sixty else hoursAndMinutes, isExtensible)
   }
 
   /**
    * Matches a UUID/GUID.
    */
-  def Uuid(isExtensible: Boolean = false): Pregex = {
-    val hex = AnyDigit | AnyFrom("abcdefABCDEF")
-    val pattern = hex.exactly(8) + "-" + hex.exactly(4) + "-" + hex.exactly(4) + "-" + hex.exactly(4) + "-" + hex.exactly(12)
-    if (isExtensible) pattern else MatchStart + pattern + MatchEnd
-  }
+  def Uuid(isExtensible: Boolean = false): Pregex =
+    complete(hexDigit.exactly(8) + (Pregex("-") + hexDigit.exactly(4)).exactly(3) + "-" + hexDigit.exactly(12), isExtensible)
 }

@@ -1,10 +1,11 @@
 package com.mariussoutier.scpregex.core
 
+import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import Pregex._
 
-class PregexSpec extends AnyFlatSpec with Matchers {
+class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   "Pregex" should "handle literals" in {
     val pre = Pregex("hello")
@@ -17,12 +18,150 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     pre.getMatches("hello world") shouldBe List("hello world")
   }
 
+  it should "not accept String + Pregex as a Pregex" in {
+    """val p: Pregex = Pregex(":") + Capture(AnyDigit)""" should compile
+    """val p: Pregex = ":" + Capture(AnyDigit)""" shouldNot typeCheck
+  }
+
+  it should "not accept String + Pregex as an argument" in {
+    """Capture(Pregex(":") + AnyDigit)""" should compile
+    """Capture(":" + AnyDigit)""" shouldNot typeCheck
+  }
+
+  it should "not offer Pregex methods on String + Pregex" in {
+    """(Pregex(":") + AnyDigit).getMatches(":1")""" should compile
+    """(":" + AnyDigit).getMatches(":1")""" shouldNot typeCheck
+  }
+
+  it should "not accept an interpolated string as a Pregex" in {
+    """val p: Pregex = "x" """ should compile
+    """val p: Pregex = s"x$AnyDigit" """ shouldNot typeCheck
+  }
+
+  it should "convert string literals" in {
+    val literal: Pregex = "a"
+    literal shouldBe Literal("a")
+    ("a" | AnyDigit).getMatches("a1b") shouldBe List("a", "1")
+  }
+
+  it should "accept computed strings when wrapped explicitly" in {
+    val separator: String = List("-", "-").mkString
+    Choice(Pregex(separator), "+").getMatches("a--b+c") shouldBe List("--", "+")
+  }
+
   it should "handle choice" in {
     val pre = Pregex("apple") | "orange"
     pre.getMatches("apple banana orange") shouldBe List("apple", "orange")
     
     val explicit = Choice("apple", "orange")
     explicit.getMatches("apple banana orange") shouldBe List("apple", "orange")
+  }
+
+  it should "keep an empty branch in a choice" in {
+    val suffix = ""
+    val patterns = List(
+      Pregex("cat") | "",
+      Pregex("cat") | suffix,
+      Pregex("cat") | Pregex(suffix),
+      Choice("cat", "")
+    )
+    patterns.map(_.regex).distinct should have size 1
+    patterns.filterNot(_.matches("cat")) shouldBe empty
+    patterns.filterNot(_.matches("")) shouldBe empty
+    patterns.filter(_.matches("dog")) shouldBe empty
+    patterns.map(_.getMatches("a cat")).distinct shouldBe List(List("", "", "cat", ""))
+  }
+
+  it should "make a part optional with an empty branch" in {
+    val alternativeUnit = ""
+    val number = AnyDigit.oneOrMore + (Pregex("px") | alternativeUnit)
+    List("12", "12px").filterNot(number.matches) shouldBe empty
+    List("px", "12p", "12em").filter(number.matches) shouldBe empty
+  }
+
+  it should "ignore an empty string in a concatenation" in {
+    (Pregex("cat") + "").regex shouldBe Pregex("cat").regex
+    (AnyDigit + "").regex shouldBe AnyDigit.regex
+  }
+
+  it should "replace all matches" in {
+    AnyDigit.oneOrMore.replace("10 apples, 20 oranges", "many") shouldBe "many apples, many oranges"
+    AnyDigit.replace("a1b2", "") shouldBe "ab"
+  }
+
+  it should "insert a dollar sign followed by a digit literally" in {
+    Pregex("PRICE").replace("Total: PRICE", "$5") shouldBe "Total: $5"
+  }
+
+  it should "insert a dollar sign at the end literally" in {
+    Pregex("CURRENCY").replace("5 CURRENCY", "US$") shouldBe "5 US$"
+  }
+
+  it should "insert backslashes literally" in {
+    Pregex("DIR").replace("cd DIR", "C:\\temp") shouldBe "cd C:\\temp"
+  }
+
+  it should "not insert a captured group for a dollar sign" in {
+    (Pregex("cost: ") + AnyDigit.capture).replace("cost: 7", "$1") shouldBe "$1"
+  }
+
+  it should "insert captured groups with replaceAll" in {
+    val byIndex = AnyLetter.capture + "-" + AnyDigit.capture
+    byIndex.replaceAll("a-1 b-2", "$2-$1") shouldBe "1-a 2-b"
+    byIndex.replaceAll("a-1 b-2", "[$0]") shouldBe "[a-1] [b-2]"
+
+    val byName = AnyLetter.capture("letter") + "-" + AnyDigit.capture("digit")
+    byName.replaceAll("a-1 b-2", "${digit}-${letter}") shouldBe "1-a 2-b"
+  }
+
+  it should "insert escaped special characters with replaceAll" in {
+    Pregex("PRICE").replaceAll("Total: PRICE", "\\$5") shouldBe "Total: $5"
+    Pregex("DIR").replaceAll("cd DIR", "C:\\\\temp") shouldBe "cd C:\\temp"
+  }
+
+  it should "reject references to missing groups with replaceAll" in {
+    an[IndexOutOfBoundsException] should be thrownBy Pregex("PRICE").replaceAll("Total: PRICE", "$5")
+  }
+
+  it should "repeat a choice of character classes on very long input" in {
+    val text = "a1-" * 50000
+    stackSafe((AnyLetter | AnyDigit | AnyFrom("-")).oneOrMore.matches(text)) shouldBe true
+    stackSafe(Choice(AnyLetter, AnyDigit, AnyFrom("-")).oneOrMore.matches(text)) shouldBe true
+  }
+
+  it should "merge a choice of character classes into a single class" in {
+    (AnyLetter | AnyDigit).regex shouldBe "[[a-zA-Z]\\d]"
+    (AnyLetter | AnyDigit | AnyFrom("-")).regex shouldBe "[[a-zA-Z]\\d[\\-]]"
+    Choice(AnyDigit, AnyLetter | AnyFrom("-")).regex shouldBe "[\\d[a-zA-Z][\\-]]"
+  }
+
+  it should "not merge a choice with other patterns" in {
+    (AnyDigit | "a").regex shouldBe "(?:\\d)|(?:\\Qa\\E)"
+    (AnyDigit | Any).getMatches("1a.") shouldBe List("1", "a", ".")
+    Choice(AnyDigit, Choice()).matches("") shouldBe true
+  }
+
+  it should "match the same characters when character classes are merged" in {
+    val classes = List(
+      AnyDigit, AnyButDigit, AnyWordChar, AnyButWordChar, AnyLetter, AnyButLetter,
+      AnyLowercaseLetter, AnyButLowercaseLetter, AnyUppercaseLetter, AnyButUppercaseLetter,
+      AnyWhitespace, AnyButWhitespace, AnyFrom(""), AnyButFrom(""),
+      AnyFrom("a1&&^-] #"), AnyButFrom("a1&&^-] #")
+    )
+    val text = (0 to 0x17f).map(_.toChar).mkString
+    val modifiers = List[Pregex => Pregex](identity, _.ignoreCase, _.comments)
+
+    for (a <- classes; b <- classes; modify <- modifiers) {
+      val alternation = RawPregex(s"(?:${a.regex})|(?:${b.regex})")
+      withClue(s"$a | $b: ") {
+        modify(a | b).getMatches(text) shouldBe modify(alternation).getMatches(text)
+      }
+    }
+  }
+
+  it should "not offer negate on Any" in {
+    """AnyDigit.negate""" should compile
+    """Any.negate""" shouldNot typeCheck
   }
 
   it should "handle character classes" in {
@@ -63,6 +202,37 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     combined.getMatches("1a 2b c3") shouldBe List("1a", "2b")
   }
 
+  it should "treat && in AnyFrom as literal characters" in {
+    val pre = AnyFrom("a&&b")
+    pre.getMatches("a&bc") shouldBe List("a", "&", "b")
+    AnyFrom("&&").getMatches("a&b") shouldBe List("&")
+  }
+
+  it should "treat && in AnyButFrom as literal characters" in {
+    val pre = AnyButFrom("a&&b")
+    pre.getMatches("a&bc") shouldBe List("c")
+    AnyButFrom("&&").getMatches("a&b") shouldBe List("a", "b")
+  }
+
+  it should "support every printable ASCII character and whitespace in character sets, also in comments mode" in {
+    val chars = (' ' to '~').mkString + "\t\n\r\f"
+    val each = chars.map(_.toString).toList
+    AnyFrom(chars).getMatches(chars) shouldBe each
+    AnyButFrom(chars).getMatches(chars) shouldBe List()
+    AnyFrom(chars).comments.getMatches(chars) shouldBe each
+    AnyButFrom(chars).comments.getMatches(chars) shouldBe List()
+  }
+
+  it should "match nothing with an empty AnyFrom" in {
+    AnyFrom("").getMatches("a\n") shouldBe List()
+    AnyFrom("").matches("") shouldBe false
+  }
+
+  it should "match any character with an empty AnyButFrom" in {
+    AnyButFrom("").getMatches("a\n") shouldBe List("a", "\n")
+    AnyButFrom("").matches("") shouldBe false
+  }
+
   it should "handle quantifiers" in {
     AnyDigit.optional.regex shouldBe "(?:\\d)?"
     AnyDigit.oneOrMore.regex shouldBe "(?:\\d)+"
@@ -79,6 +249,39 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     (Literal("a") + Any.zeroOrMore.possessive + "c").getMatches("abc") shouldBe List()
   }
 
+  it should "only allow nonGreedy and possessive on quantifiers" in {
+    """Pregex("abc").oneOrMore.nonGreedy""" should compile
+    """Pregex("abc").nonGreedy""" shouldNot typeCheck
+
+    """Pregex("abc").oneOrMore.possessive""" should compile
+    """Pregex("abc").possessive""" shouldNot typeCheck
+
+    """(Pregex("a") | "b").oneOrMore.possessive""" should compile
+    """(Pregex("a") | "b").possessive""" shouldNot typeCheck
+
+    """NonGreedy(OneOrMore("a"))""" should compile
+    """NonGreedy(Literal("a"))""" shouldNot typeCheck
+  }
+
+  it should "require nonGreedy and possessive directly after the quantifier" in {
+    """AnyDigit.oneOrMore.nonGreedy.capture""" should compile
+    """AnyDigit.oneOrMore.capture.nonGreedy""" shouldNot typeCheck
+    """AnyDigit.oneOrMore.nonGreedy.possessive""" shouldNot typeCheck
+  }
+
+  it should "support nonGreedy and possessive on every quantifier" in {
+    val quantifiers = List(
+      AnyDigit.optional, AnyDigit.oneOrMore, AnyDigit.zeroOrMore, AnyDigit.exactly(2),
+      AnyDigit.atLeast(2), AnyDigit.atMost(2), AnyDigit.atLeastAtMost(1, 2)
+    )
+    quantifiers.foreach { q =>
+      q.nonGreedy.regex shouldBe s"${q.regex}?"
+      q.possessive.regex shouldBe s"${q.regex}+"
+      q.nonGreedy.matches("12") shouldBe q.matches("12")
+      q.possessive.matches("12") shouldBe q.matches("12")
+    }
+  }
+
   it should "handle assertions" in {
     "a".followedBy("b").getMatches("ab ac") shouldBe List("a")
     "a".notFollowedBy("b").getMatches("ab ac") shouldBe List("a")
@@ -91,7 +294,7 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     val preEnd = Literal("world") + MatchEnd
     preEnd.regex shouldBe "\\Qworld\\E$"
     preEnd.getMatches("hello world") shouldBe List("world")
-    ("world" + MatchEnd).getMatches("hello world ") shouldBe List()
+    (Literal("world") + MatchEnd).getMatches("hello world ") shouldBe List()
 
     (WordBoundary + "word" + WordBoundary).getMatches("a word here") shouldBe List("word")
     (WordBoundary + "word" + WordBoundary).getMatches("awordhere") shouldBe List()
@@ -106,6 +309,64 @@ class PregexSpec extends AnyFlatSpec with Matchers {
     (Literal("a") + InputEnd).getMatches("a\n") shouldBe List()
 
     (Literal("a") + InputEndBeforeNewline).getMatches("a\n") shouldBe List("a")
+  }
+
+  it should "apply followedBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").followedBy("x")
+    pre.getMatches("ax bx") shouldBe List("a", "b")
+    pre.getMatches("a! b!") shouldBe List()
+  }
+
+  it should "apply notFollowedBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").notFollowedBy("x")
+    pre.getMatches("a! b!") shouldBe List("a", "b")
+    pre.getMatches("ax bx") shouldBe List()
+  }
+
+  it should "apply precededBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").precededBy("x")
+    pre.getMatches("xa xb") shouldBe List("a", "b")
+    pre.getMatches("!a !b") shouldBe List()
+  }
+
+  it should "apply notPrecededBy to every branch of a choice" in {
+    val pre = (Pregex("a") | "b").notPrecededBy("x")
+    pre.getMatches("!a !b") shouldBe List("a", "b")
+    pre.getMatches("xa xb") shouldBe List()
+  }
+
+  it should "keep a raw alternation together when followed by another pattern" in {
+    val pre = RawPregex("a|b") + "c"
+    pre.getMatches("ac bc") shouldBe List("ac", "bc")
+    pre.getMatches("a! b!") shouldBe List()
+  }
+
+  it should "keep a raw alternation together when preceded by another pattern" in {
+    val pre = Pregex("c") + RawPregex("a|b")
+    pre.getMatches("ca cb") shouldBe List("ca", "cb")
+    pre.getMatches("!a !b") shouldBe List()
+  }
+
+  it should "keep a raw alternation together between two patterns" in {
+    val pre = Pregex("<") + RawPregex("a|b") + ">"
+    pre.getMatches("<a> <b>") shouldBe List("<a>", "<b>")
+    pre.getMatches("<a! !b>") shouldBe List()
+  }
+
+  it should "apply lookarounds to every branch of a raw alternation" in {
+    val followed = RawPregex("a|b").followedBy("x")
+    followed.getMatches("ax bx") shouldBe List("a", "b")
+    followed.getMatches("a! b!") shouldBe List()
+
+    val preceded = RawPregex("a|b").precededBy("x")
+    preceded.getMatches("xa xb") shouldBe List("a", "b")
+    preceded.getMatches("!a !b") shouldBe List()
+  }
+
+  it should "limit inline flags in a raw pattern to that pattern" in {
+    val pre = RawPregex("(?i)a") + "b"
+    pre.matches("Ab") shouldBe true
+    pre.matches("AB") shouldBe false
   }
 
   it should "handle groups and captures" in {
@@ -152,86 +413,155 @@ class PregexSpec extends AnyFlatSpec with Matchers {
 
   it should "inline flag modifiers using fluent modifier methods (ignoreCase, multiline, dotall)" in {
     val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
-    pattern.regex shouldBe "(?i)\\Qaccount\\E(?:\\s)*\\Q#\\E"
+    pattern.regex shouldBe "(?i:\\Qaccount\\E)(?:\\s)*\\Q#\\E"
     pattern.matches("Account #") shouldBe true
     pattern.matches("account #") shouldBe true
     pattern.matches("ACCOUNT #") shouldBe true
 
     // Nested/chained modifiers with combination optimization
     val combined = Pregex("account").ignoreCase.multiline
-    combined.regex shouldBe "(?im)\\Qaccount\\E"
+    combined.regex shouldBe "(?im:\\Qaccount\\E)"
+  }
+
+  it should "limit ignoreCase to the pattern it is called on" in {
+    val pre = Pregex("a").ignoreCase + "b"
+    pre.matches("Ab") shouldBe true
+    pre.matches("AB") shouldBe false
+  }
+
+  it should "not apply ignoreCase to a lookahead added afterwards" in {
+    val pre = Pregex("a").ignoreCase.followedBy("x")
+    pre.findIn("Ax") shouldBe Some("A")
+    pre.findIn("AX") shouldBe None
+  }
+
+  it should "keep a choice with ignoreCase together in a concatenation" in {
+    val pre = (Pregex("a") | "b").ignoreCase + "c"
+    pre.getMatches("Ac Bc") shouldBe List("Ac", "Bc")
+    pre.getMatches("A! B!") shouldBe List()
+  }
+
+  it should "limit chained flags to the pattern they are called on" in {
+    val pre = (Pregex("a") + Any).ignoreCase.dotall + "b" + Any
+    pre.matches("A\nb!") shouldBe true
+    pre.matches("A\nB!") shouldBe false
+    pre.matches("A\nb\n") shouldBe false
+  }
+
+  it should "support a trailing comment in comments mode" in {
+    val pre = RawPregex("a # note").comments
+    pre.matches("a") shouldBe true
+    (pre + "b").matches("ab") shouldBe true
+    pre.ignoreCase.matches("A") shouldBe true
+  }
+
+  it should "support raw patterns with a trailing comment that end with a line break" in {
+    val pre = RawPregex("(?x)a # note\n")
+    (pre + "b").matches("ab") shouldBe true
+    pre.capture.matches("a") shouldBe true
+    pre.oneOrMore.matches("aa") shouldBe true
+    (RawPregex("a # note\n") + "b").comments.matches("ab") shouldBe true
+  }
+
+  it should "combine any number of flags into one group" in {
+    Pregex("a").ignoreCase.multiline.dotall.regex shouldBe "(?ims:\\Qa\\E)"
+    Pregex("a").ignoreCase.multiline.dotall.unicodeCase.ignoreCase.regex shouldBe "(?imsu:\\Qa\\E)"
   }
 
   it should "support dotall, unicodeCase, comments, unicodeCharClass, and unixLines flag modifiers" in {
     // 1. dotall (?s)
     val dotallPat = (Pregex("a") + Any + "b").dotall
-    dotallPat.regex shouldBe "(?s)\\Qa\\E.\\Qb\\E"
+    dotallPat.regex shouldBe "(?s:\\Qa\\E.\\Qb\\E)"
     dotallPat.matches("a\nb") shouldBe true
     (Pregex("a") + Any + "b").matches("a\nb") shouldBe false
 
     // 2. unicodeCase (?u)
     val unicodeCasePat = Pregex("ü").ignoreCase.unicodeCase
-    unicodeCasePat.regex shouldBe "(?iu)\\Qü\\E"
+    unicodeCasePat.regex shouldBe "(?iu:\\Qü\\E)"
     unicodeCasePat.matches("Ü") shouldBe true
 
     // 3. comments (?x)
     val commentsPat = RawPregex("a b").comments
-    commentsPat.regex shouldBe "(?x)a b"
+    commentsPat.regex shouldBe "(?x:a b\n)"
     commentsPat.matches("ab") shouldBe true // whitespace ' ' is ignored under (?x)
 
     // 4. unicodeCharClass (?U)
     val unicodeCharClassPat = AnyWordChar.unicodeCharClass
-    unicodeCharClassPat.regex shouldBe "(?U)\\w"
+    unicodeCharClassPat.regex shouldBe "(?U:\\w)"
     unicodeCharClassPat.matches("á") shouldBe true
     AnyWordChar.matches("á") shouldBe false
 
     // 5. unixLines (?d)
     val unixLinesPat = Pregex("abc").unixLines
-    unixLinesPat.regex shouldBe "(?d)\\Qabc\\E"
+    unixLinesPat.regex shouldBe "(?d:\\Qabc\\E)"
     unixLinesPat.matches("abc") shouldBe true
   }
 
 
-  it should "allow raw regular expression strings using escape-free constructors (RawPregex, RegexLiteral, Pregex.raw)" in {
+  it should "allow raw regular expression strings using escape-free constructors (RawPregex, Pregex.raw)" in {
     val rawPat = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    rawPat.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    rawPat.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
     rawPat.matches("Account #") shouldBe true
     rawPat.matches("account #") shouldBe true
 
-    val litPat = RegexLiteral("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    litPat.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
-    litPat.matches("Account #") shouldBe true
-
     val companionRaw = Pregex.raw("(?i)account") + AnyWhitespace.zeroOrMore + "#"
-    companionRaw.regex shouldBe "(?i)account(?:\\s)*\\Q#\\E"
+    companionRaw.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
     companionRaw.matches("Account #") shouldBe true
   }
 
-  it should "convert to Regex/Pattern with option flags using compilation methods (toRegex, toPattern, r)" in {
+  it should "convert to Regex with flag modifiers" in {
+    val pattern = Pregex("account") + AnyWhitespace.zeroOrMore + "#" + Capture(AnyDigit.oneOrMore)
+    val regex = pattern.ignoreCase.multiline.r
+
+    regex.findFirstIn("Account #1") shouldBe Some("Account #1")
+    "Account #1" match {
+      case regex(num) => num shouldBe "1"
+      case _ => fail("Should have matched 'Account #1'")
+    }
+  }
+
+  it should "only accept Java flags in toPattern" in {
+    """Pregex("a").toRegex""" should compile
+    """Pregex("a").r""" should compile
+    """Pregex("a").toPattern(java.util.regex.Pattern.LITERAL)""" should compile
+    """Pregex("a").toRegex(java.util.regex.Pattern.LITERAL)""" shouldNot typeCheck
+    """Pregex("a").r(java.util.regex.Pattern.LITERAL)""" shouldNot typeCheck
+  }
+
+  it should "compile to a Java Pattern with flags" in {
     import java.util.regex.Pattern
 
     val pattern = Pregex("account") + AnyWhitespace.zeroOrMore + "#"
-    val regex = pattern.toRegex(Pattern.CASE_INSENSITIVE)
-    
-    "Account #1" match {
-      case _ =>
-        regex.findFirstIn("Account #1") shouldBe Some("Account #")
-    }
-
-    // Test passing multiple flags as varargs (without needing bitwise OR operator)
-    val multiFlagRegex = pattern.toRegex(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
-    multiFlagRegex.findFirstIn("Account #1") shouldBe Some("Account #")
-
-    val patternWithCapture = Pregex("account") + AnyWhitespace.zeroOrMore + "#" + Capture(AnyDigit.oneOrMore)
-    val rWithFlags = patternWithCapture.r(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
-    "Account #1" match {
-      case rWithFlags(num) => num shouldBe "1"
-      case _ => fail("Should have matched 'Account #1'")
-    }
-
     val jPattern = pattern.toPattern(Pattern.CASE_INSENSITIVE, Pattern.COMMENTS)
-    (jPattern.flags() & Pattern.CASE_INSENSITIVE) shouldNot be(0)
-    (jPattern.flags() & Pattern.COMMENTS) shouldNot be(0)
+    jPattern.flags() shouldBe (Pattern.CASE_INSENSITIVE | Pattern.COMMENTS)
     jPattern.matcher("Account #").matches() shouldBe true
+
+    RawPregex("a.c").toPattern(Pattern.LITERAL).matcher("abc").matches() shouldBe false
+    RawPregex("a.c").toPattern(Pattern.LITERAL).matcher("a.c").matches() shouldBe true
+    // a-ring as a single character, matched against "a" with a combining ring
+    RawPregex("\u00e5").toPattern(Pattern.CANON_EQ).matcher("a\u030a").matches() shouldBe true
+  }
+
+  it should "have the same effect with a flag modifier as with the Java flag" in {
+    import java.util.regex.Pattern
+
+    // Each text is only found when the flag is set
+    val cases = List[(String, Pregex, Pregex => Pregex, List[Int], String)](
+      ("ignoreCase", RawPregex("a"), _.ignoreCase, List(Pattern.CASE_INSENSITIVE), "A"),
+      ("multiline", RawPregex("^b"), _.multiline, List(Pattern.MULTILINE), "a\nb"),
+      ("dotall", RawPregex("a.b"), _.dotall, List(Pattern.DOTALL), "a\nb"),
+      ("unicodeCase", RawPregex("\u00fc"), _.ignoreCase.unicodeCase,
+        List(Pattern.CASE_INSENSITIVE, Pattern.UNICODE_CASE), "\u00dc"),
+      ("comments", RawPregex("a b # comment"), _.comments, List(Pattern.COMMENTS), "ab"),
+      ("unicodeCharClass", RawPregex("\\w"), _.unicodeCharClass, List(Pattern.UNICODE_CHARACTER_CLASS), "\u00e1"),
+      ("unixLines", RawPregex("a.b"), _.unixLines, List(Pattern.UNIX_LINES), "a\rb")
+    )
+    cases.foreach { case (name, pre, modifier, flags, text) =>
+      withClue(s"$name: ") {
+        pre.toRegex.findFirstIn(text) shouldBe None
+        pre.toPattern(flags: _*).matcher(text).find() shouldBe true
+        modifier(pre).toRegex.findFirstIn(text) should not be empty
+      }
+    }
   }
 }

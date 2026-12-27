@@ -79,13 +79,13 @@ val matches = emailPattern.getMatches(text)
 | | `(?!...)` | `.notFollowedBy(...)` | Negative lookahead |
 | | `(?<=...)` | `.precededBy(...)` | Positive lookbehind |
 | | `(?<!...)` | `.notPrecededBy(...)` | Negative lookbehind |
-| **Modifiers** | `(?i)...` | `pattern.ignoreCase` | Case-insensitive matching |
-| | `(?m)...` | `pattern.multiline` | Multiline mode |
-| | `(?s)...` | `pattern.dotall` | Dotall mode (single-line) |
-| | `(?u)...` | `pattern.unicodeCase` | Unicode-aware case folding |
-| | `(?x)...` | `pattern.comments` | Comments mode |
-| | `(?U)...` | `pattern.unicodeCharClass` | Unicode character class mode |
-| | `(?d)...` | `pattern.unixLines` | Unix lines mode |
+| **Modifiers** | `(?i:...)` | `pattern.ignoreCase` | Case-insensitive matching |
+| | `(?m:...)` | `pattern.multiline` | Multiline mode |
+| | `(?s:...)` | `pattern.dotall` | Dotall mode (single-line) |
+| | `(?u:...)` | `pattern.unicodeCase` | Unicode-aware case folding |
+| | `(?x:...)` | `pattern.comments` | Comments mode |
+| | `(?U:...)` | `pattern.unicodeCharClass` | Unicode character class mode |
+| | `(?d:...)` | `pattern.unixLines` | Unix lines mode |
 
 ## Documentation
 
@@ -105,7 +105,11 @@ The library provides classes that correspond to standard regex tokens. All core 
 | `AnyFrom("abc")` | `[abc]` | Any character from the provided string |
 | `Any` | `.` | Any character (except newline) |
 
-Most character classes have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`).
+All of them except `Any` have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`), also available as `.negate`.
+
+A choice between character classes is merged into a single class: `AnyLetter | AnyDigit` becomes `[[a-zA-Z]\d]`. This keeps repetitions such as `(AnyLetter | AnyDigit).oneOrMore` safe on long input.
+
+`CharacterClass` is sealed, because merging only works if a class keeps its meaning inside `[...]`. The compiler can't check that for custom classes, and a violation would silently match the wrong text. For your own classes, use `AnyFrom("abc")` or `Pregex.raw("[a-f]")`.
 
 #### Quantifiers
 
@@ -118,6 +122,15 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.atLeast(n)`: `{n,}`
 - `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
+
+> **Note:** Java matches a repeated alternation recursively. Patterns such as `(Pregex("ab") | AnyDigit).oneOrMore` can therefore throw a `StackOverflowError` on inputs of several thousand characters. Limit the input length if it is untrusted. Choices that only consist of character classes are not affected. Raw patterns are not merged, so prefer `Pregex.raw("[a-f0-9]")` to `Pregex.raw("[a-f]") | AnyDigit`.
+
+Quantifiers are greedy by default. Change that directly after the quantifier:
+
+- `quantifier.nonGreedy`: `?` (match as little as possible), e.g. `Any.zeroOrMore.nonGreedy` for `.*?`
+- `quantifier.possessive`: `+` (match as much as possible, without backtracking), e.g. `Any.zeroOrMore.possessive` for `.*+`
+
+Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compile.
 
 #### Assertions
 
@@ -141,7 +154,32 @@ You can apply quantifiers to any `Pregex` instance:
 - `+`: Concatenate two patterns or a pattern and a string.
 - `|`: Alternation (OR) between two patterns.
 
-Implicit conversions from `String` to `Literal` patterns are provided in the `Pregex` companion object.
+String literals are implicitly converted to `Literal` patterns, for example in `Choice("a", "b")`. Wrap all other strings in `Pregex(...)`, which works in every Scala version:
+
+```scala
+Choice(Pregex(config.separator), "-")
+```
+
+Without the wrapper, it depends on the Scala version:
+
+| Argument | Scala 2.13 | Scala 3 |
+|----------|------------|---------|
+| Literal: `Choice("a", "b")` | compiles | compiles |
+| Constant: `final val sep = "-"` in an object | compiles | compiles |
+| Variable or parameter: `Choice(sep, "-")` | doesn't compile | compiles |
+| Stable `val` member: `Choice(config.separator, "-")` | doesn't compile | compiles |
+| `def` or computed string: `Choice(name.trim, "-")` | doesn't compile | doesn't compile |
+
+Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
+
+An empty string changes nothing when it is concatenated, but it is a branch of its own in an alternation:
+
+```scala
+Pregex("cat") + ""  // matches "cat"
+Pregex("cat") | ""  // matches "cat" or nothing, like Choice("cat", "")
+```
+
+With an empty branch, `getMatches` also returns empty matches: `(Pregex("cat") | "").getMatches("a cat")` returns `List("", "", "cat", "")`. If a string can be empty at runtime, for example because it comes from a configuration, check it before using it with `|`. If you want "p or nothing", `p.optional` is clearer.
 
 ### Matching Methods
 
@@ -150,10 +188,22 @@ The `Pregex` trait provides several methods for interacting with text:
 - `getMatches(text: String): List[String]`: Returns all matches in the text.
 - `getCaptures(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
 - `split(text: String): List[String]`: Splits the text by the pattern.
-- `replace(text: String, replacement: String): String`: Replaces all occurrences of the pattern.
+- `replace(text: String, replacement: String): String`: Replaces all matches with the literal replacement.
+- `replaceAll(text: String, replacement: String): String`: Replaces all matches. The replacement can refer to captured groups.
 - `matches(text: String): Boolean`: Returns true if the entire text matches the pattern.
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
 - `regex: String`: Returns the underlying regex string.
+
+`replace` and `replaceAll` differ in the same way as in `java.lang.String`. Both replace every match, but only `replaceAll` gives `$` and `\` a special meaning:
+
+```scala
+Pregex("PRICE").replace("Total: PRICE", "$5")  // "Total: $5"
+
+val pair = AnyLetter.capture + "-" + AnyDigit.capture
+pair.replaceAll("a-1 b-2", "$2-$1")            // "1-a 2-b"
+```
+
+Use `replace` for text that is only known at runtime. With `replaceAll`, `"$5"` throws an exception if there is no group 5.
 
 #### Native Scala Regex & Option Flags
 
@@ -162,19 +212,19 @@ You can easily convert any `Pregex` pattern to a standard `scala.util.matching.R
 ```scala
 val p = AnyDigit.oneOrMore
 
-// 1. Convert to Regex verbatim
+// 1. Convert to a Scala Regex
 val scalaRegex: scala.util.matching.Regex = p.toRegex // or p.r
 
-// 2. Convert to Regex with compile-time Java Pattern flags
+// 2. Set flags with the modifiers described below
+val multiFlagRegex = p.ignoreCase.multiline.toRegex
+
+// 3. Convert to java.util.regex.Pattern, optionally with Java flags
 import java.util.regex.Pattern
-val caseInsensitiveRegex = p.toRegex(Pattern.CASE_INSENSITIVE) // or p.r(Pattern.CASE_INSENSITIVE)
-
-// 3. You can also pass multiple flags as varargs (combined automatically under the hood)
-val multiFlagRegex = p.toRegex(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
-
-// 4. Convert to java.util.regex.Pattern with compile-time flags
-val javaPattern = p.toPattern(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
+val javaPattern = p.toPattern
+val javaPatternWithFlags = p.toPattern(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
 ```
+
+`toRegex` and `r` don't take Java flags, because a Scala `Regex` can't support all of them. For `Pattern.LITERAL` and `Pattern.CANON_EQ`, which have no modifier, use `toPattern`.
 
 ### Regular Expression Flag Modifiers
 
@@ -182,15 +232,15 @@ By default, the core constructor `Pregex(String)` acts as a literal match (quoti
 
 #### 1. Fluent Modifier Methods
 
-You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood:
+You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood. They only affect the pattern they are called on, so use `(a + b).ignoreCase` to cover both parts:
 
-- `pattern.ignoreCase`: case-insensitive matching (`(?i)`)
-- `pattern.multiline`: multiline mode (`(?m)`)
-- `pattern.dotall`: dotall mode / single-line (`(?s)`)
-- `pattern.unicodeCase`: Unicode-aware case folding (`(?u)`)
-- `pattern.comments`: comments mode (`(?x)`)
-- `pattern.unicodeCharClass`: Unicode character class mode (`(?U)`)
-- `pattern.unixLines`: Unix lines mode (`(?d)`)
+- `pattern.ignoreCase`: case-insensitive matching (`(?i:...)`)
+- `pattern.multiline`: multiline mode (`(?m:...)`)
+- `pattern.dotall`: dotall mode / single-line (`(?s:...)`)
+- `pattern.unicodeCase`: Unicode-aware case folding (`(?u:...)`)
+- `pattern.comments`: comments mode (`(?x:...)`)
+- `pattern.unicodeCharClass`: Unicode character class mode (`(?U:...)`)
+- `pattern.unixLines`: Unix lines mode (`(?d:...)`)
 
 ```scala
 // Matches "Account #", "account #", or "ACCOUNT #"
@@ -199,15 +249,38 @@ val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
 
 #### 2. Raw / Escape-Free Constructors
 
-If you want to pass raw metacharacters (like `(?i)`) directly inside a string literal without them being escaped, use the escape-free constructors:
+To use an existing regex, or a regex feature the DSL doesn't cover, without escaping its metacharacters, use the escape-free constructors:
 
 - `RawPregex(value)`
-- `RegexLiteral(value)`
 - `Pregex.raw(value)`
 
 ```scala
-// Bypasses safe escaping, allowing inline modifiers directly in the string
-val pattern = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
+// Matches "Größe: 42"
+val pattern = RawPregex("\\p{L}+") + ":" + AnyWhitespace.zeroOrMore + AnyDigit.oneOrMore
+```
+
+A raw pattern must be a **complete** regex. It is treated as one unit and grouped when combined with other patterns:
+
+- `Pregex.raw("a|b") + "c"` matches `ac` or `bc`.
+- Inline flags only apply within the raw pattern. `Pregex.raw("(?i)") + "abc"` stays case-sensitive, use `Pregex("abc").ignoreCase` instead.
+- Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` don't work.
+- In comments mode, end the value with a line break if its last line has a comment: `Pregex.raw("(?x)a # note\n")`. Otherwise the comment also covers the parenthesis that closes the group, and the combined pattern throws a `PatternSyntaxException`.
+
+### Custom Patterns
+
+You can implement `Pregex` yourself. The library doesn't know the structure of your regex and doesn't group it for you, so `regex` must:
+
+- be a complete regex, not a fragment
+- wrap a top-level alternation in a group: `(?:a|b)` instead of `a|b`
+- limit inline flags to a group: `(?i:a)` instead of `(?i)a`
+- always return the same value, since the compiled pattern is cached
+
+```scala
+case object Currency extends Pregex {
+  override def regex: String = "(?:EUR|USD)"
+}
+
+val price = AnyDigit.oneOrMore + " " + Currency
 ```
 
 ### Pattern Matching
@@ -244,28 +317,35 @@ p match {
 
 #### DSL Tip: Avoid `String + Pregex`
 
-Due to how Scala handles string concatenation, using `+` starting with a `String` might result in standard string concatenation instead of building a `Pregex`. Always ensure the first element is a `Pregex`:
+In Scala, `":" + pattern` is always a plain `String`, because `String` has its own `+`. Start with a `Pregex` instead:
 
 ```scala
-// Potentially problematic
-val p1 = ":" + Capture(AnyDigit) 
-
-// Safe
-val p2 = Pregex(":") + Capture(AnyDigit)
+val p1: Pregex = ":" + Capture(AnyDigit)         // doesn't compile
+val p2: Pregex = Pregex(":") + Capture(AnyDigit) // correct
 ```
+
+The compiler can't catch this where a method accepts a `String`. `AnyDigit + (":" + AnyDigit)`, `AnyDigit.followedBy(":" + AnyDigit)` and `Pregex(":" + AnyDigit)` compile, but treat the inner pattern as literal text.
 
 ## Meta Patterns
 
 The library includes some pre-defined patterns in `com.mariussoutier.scpregex.meta.Essentials`:
 
-- `IPv4()`: Matches an IPv4 address.
-- `HttpUrl()`: Matches a web URL.
-- Email
-- HexColor
-- Date
-- Time
-- Uuid
+- `IPv4()`: An IPv4 address with octets from 0 to 255, without leading zeros.
+- `HttpUrl()`: A web URL with any top-level domain, and optionally a port, path, query and fragment. `captureDomain = true` captures the domain name.
+- `Email()`: An email address.
+- `HexColor()`: A color code such as `#abc` or `#AABBCC`.
+- `Date()`: A date as `YYYY-MM-DD`. The length of the month is not checked, so `2026-02-30` matches. Use `LocalDate.parse` to validate dates.
+- `Time()`: A 24-hour time as `HH:MM`, or as `HH:MM:SS` with `includeSeconds = true`.
+- `Uuid()`: A UUID.
 - and more to come...
+
+By default, the whole input has to match, even with `.multiline`. Use `isExtensible = true` to combine a pattern with others or to find it within a text. You then need to add the boundaries yourself, for example to match line by line:
+
+```scala
+(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.getMatches(text)
+```
+
+Without boundaries, an extensible pattern can match a part of an invalid value, such as `192.168.1.25` in `192.168.1.256`. An extensible `HttpUrl` with a path extends to the next whitespace, so it includes punctuation after the URL, such as the dot in `see https://google.com/docs.`
 
 ## For Coding Agents
 
@@ -278,8 +358,10 @@ If you are an AI agent using this library, please keep the following in mind to 
    import com.mariussoutier.scpregex.core._
    import com.mariussoutier.scpregex.core.Pregex._
    ```
-3. **Regex Conversion:** To bridge with standard Scala tools, use `.regex.r`.
-4. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
+3. **Regex Conversion:** To bridge with standard Scala tools, use `.toRegex` or `.r`. For a `java.util.regex.Pattern`, use `.toPattern`.
+4. **Empty Strings in Alternations:** `p | ""` matches `p` or nothing, it doesn't ignore the empty string. Use `p.optional` if that is intended, and check strings that can be empty at runtime before passing them to `|` or `Choice`.
+5. **Replacing Matches:** `replace` inserts the replacement literally, `replaceAll` interprets `$1`, `${name}` and `\`, as in `java.lang.String`. Use `replace` for text that is only known at runtime, and `replaceAll` only to insert captured groups.
+6. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
 
 ## License
 

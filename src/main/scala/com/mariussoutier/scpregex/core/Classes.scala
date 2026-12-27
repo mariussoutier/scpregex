@@ -1,6 +1,18 @@
 package com.mariussoutier.scpregex.core
 
-trait CharacterClass extends Pregex {
+/**
+ * Matches exactly one character out of a set.
+ *
+ * A [[Choice]] between character classes is merged into a single class: `AnyDigit | AnyFrom("ab")` becomes
+ * `[\d[ab]]`. Repeating a single class is a loop in Java, while repeating an alternation is recursive and
+ * overflows the stack on long input.
+ *
+ * This only works if the regex of every character class keeps its meaning inside `[...]`. For example, `.` does not,
+ * because it is a literal dot there. The compiler can't check this for custom implementations, and a violation
+ * would silently match the wrong text, so this trait is sealed. For your own classes, use [[AnyFrom]],
+ * `Pregex.raw("[a-f]")`, or implement [[Pregex]].
+ */
+sealed trait CharacterClass extends Pregex {
   def negate: CharacterClass
 }
 
@@ -64,39 +76,30 @@ case object AnyButWhitespace extends CharacterClass {
   override def negate: CharacterClass = AnyWhitespace
 }
 
+/** Any one of the given characters. An empty set never matches. */
 case class AnyFrom(chars: String) extends CharacterClass {
-  override def regex: String = {
-    val escaped = chars.flatMap {
-      case '[' => "\\["
-      case ']' => "\\]"
-      case '-' => "\\-"
-      case '^' => "\\^"
-      case '\\' => "\\\\"
-      case '.' => "\\."
-      case c => c.toString
-    }
-    s"[$escaped]"
-  }
+  override def regex: String =
+    if (chars.isEmpty) "[^\\s\\S]" else s"[${CharacterSet.escape(chars)}]"
   override def negate: CharacterClass = AnyButFrom(chars)
 }
 
+/** Any one character except the given ones. An empty set matches every character, including line breaks. */
 case class AnyButFrom(chars: String) extends CharacterClass {
-  override def regex: String = {
-    val escaped = chars.flatMap {
-      case '[' => "\\["
-      case ']' => "\\]"
-      case '-' => "\\-"
-      case '^' => "\\^"
-      case '\\' => "\\\\"
-      case '.' => "\\."
-      case c => c.toString
-    }
-    s"[^$escaped]"
-  }
+  override def regex: String =
+    if (chars.isEmpty) "[\\s\\S]" else s"[^${CharacterSet.escape(chars)}]"
   override def negate: CharacterClass = AnyFrom(chars)
 }
 
-case object Any extends CharacterClass {
+private object CharacterSet {
+  // `&&` is an intersection in Java, and whitespace and `#` have a special meaning in comments mode
+  private val special = "[]-^\\.&#"
+
+  def escape(chars: String): String = chars.flatMap { c =>
+    if (special.contains(c) || c.isWhitespace) s"\\$c" else c.toString
+  }
+}
+
+/** Any character except line breaks. Not a [[CharacterClass]], because `.` is a literal dot inside `[...]`. */
+case object Any extends Pregex {
   override def regex: String = "."
-  override def negate: CharacterClass = throw new UnsupportedOperationException("Any cannot be negated")
 }
