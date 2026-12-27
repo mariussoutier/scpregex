@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`replaceAll`**: Replaces all matches with a replacement that can refer to captured groups, such as `$1` or `${name}`.
 - **Scala Steward**: A weekly GitHub Actions workflow opens pull requests for dependency updates. Scala 3 is pinned to the 3.3 LTS line.
 - **CI**: A GitHub Actions workflow runs the tests for both Scala versions on pull requests and on pushes to `main`.
+- **Dependabot**: Opens weekly pull requests for new versions of the GitHub Actions used in the workflows.
 
 ### Changed
 - Upgraded `sbt` from `1.12.15` to `2.1.4` and `sbt-pgp` from `2.3.1` to `2.4.0`.
