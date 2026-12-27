@@ -188,10 +188,22 @@ The `Pregex` trait provides several methods for interacting with text:
 - `getMatches(text: String): List[String]`: Returns all matches in the text.
 - `getCaptures(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
 - `split(text: String): List[String]`: Splits the text by the pattern.
-- `replace(text: String, replacement: String): String`: Replaces all occurrences of the pattern.
+- `replace(text: String, replacement: String): String`: Replaces all matches with the literal replacement.
+- `replaceAll(text: String, replacement: String): String`: Replaces all matches. The replacement can refer to captured groups.
 - `matches(text: String): Boolean`: Returns true if the entire text matches the pattern.
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
 - `regex: String`: Returns the underlying regex string.
+
+`replace` and `replaceAll` differ in the same way as in `java.lang.String`. Both replace every match, but only `replaceAll` gives `$` and `\` a special meaning:
+
+```scala
+Pregex("PRICE").replace("Total: PRICE", "$5")  // "Total: $5"
+
+val pair = AnyLetter.capture + "-" + AnyDigit.capture
+pair.replaceAll("a-1 b-2", "$2-$1")            // "1-a 2-b"
+```
+
+Use `replace` for text that is only known at runtime. With `replaceAll`, `"$5"` throws an exception if there is no group 5.
 
 #### Native Scala Regex & Option Flags
 
@@ -348,7 +360,8 @@ If you are an AI agent using this library, please keep the following in mind to 
    ```
 3. **Regex Conversion:** To bridge with standard Scala tools, use `.regex.r`.
 4. **Empty Strings in Alternations:** `p | ""` matches `p` or nothing, it doesn't ignore the empty string. Use `p.optional` if that is intended, and check strings that can be empty at runtime before passing them to `|` or `Choice`.
-5. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
+5. **Replacing Matches:** `replace` inserts the replacement literally, `replaceAll` interprets `$1`, `${name}` and `\`, as in `java.lang.String`. Use `replace` for text that is only known at runtime, and `replaceAll` only to insert captured groups.
+6. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
 
 ## License
 

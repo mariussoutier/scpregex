@@ -84,6 +84,45 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     (AnyDigit + "").regex shouldBe AnyDigit.regex
   }
 
+  it should "replace all matches" in {
+    AnyDigit.oneOrMore.replace("10 apples, 20 oranges", "many") shouldBe "many apples, many oranges"
+    AnyDigit.replace("a1b2", "") shouldBe "ab"
+  }
+
+  it should "insert a dollar sign followed by a digit literally" in {
+    Pregex("PRICE").replace("Total: PRICE", "$5") shouldBe "Total: $5"
+  }
+
+  it should "insert a dollar sign at the end literally" in {
+    Pregex("CURRENCY").replace("5 CURRENCY", "US$") shouldBe "5 US$"
+  }
+
+  it should "insert backslashes literally" in {
+    Pregex("DIR").replace("cd DIR", "C:\\temp") shouldBe "cd C:\\temp"
+  }
+
+  it should "not insert a captured group for a dollar sign" in {
+    (Pregex("cost: ") + AnyDigit.capture).replace("cost: 7", "$1") shouldBe "$1"
+  }
+
+  it should "insert captured groups with replaceAll" in {
+    val byIndex = AnyLetter.capture + "-" + AnyDigit.capture
+    byIndex.replaceAll("a-1 b-2", "$2-$1") shouldBe "1-a 2-b"
+    byIndex.replaceAll("a-1 b-2", "[$0]") shouldBe "[a-1] [b-2]"
+
+    val byName = AnyLetter.capture("letter") + "-" + AnyDigit.capture("digit")
+    byName.replaceAll("a-1 b-2", "${digit}-${letter}") shouldBe "1-a 2-b"
+  }
+
+  it should "insert escaped special characters with replaceAll" in {
+    Pregex("PRICE").replaceAll("Total: PRICE", "\\$5") shouldBe "Total: $5"
+    Pregex("DIR").replaceAll("cd DIR", "C:\\\\temp") shouldBe "cd C:\\temp"
+  }
+
+  it should "reject references to missing groups with replaceAll" in {
+    an[IndexOutOfBoundsException] should be thrownBy Pregex("PRICE").replaceAll("Total: PRICE", "$5")
+  }
+
   it should "repeat a choice of character classes on very long input" in {
     val text = "a1-" * 50000
     stackSafe((AnyLetter | AnyDigit | AnyFrom("-")).oneOrMore.matches(text)) shouldBe true

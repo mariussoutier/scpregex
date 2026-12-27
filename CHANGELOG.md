@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`replaceAll`**: Replaces all matches with a replacement that can refer to captured groups, such as `$1` or `${name}`.
 - **Scala Steward**: A weekly GitHub Actions workflow opens pull requests for dependency updates. Scala 3 is pinned to the 3.3 LTS line.
 - **CI**: A GitHub Actions workflow runs the tests for both Scala versions on pull requests and on pushes to `main`.
 
@@ -32,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `HttpUrl` and `Email` reject malformed domains such as `a..b.com` or `a-.com`, and domain parts longer than 63 characters.
   - The patterns always match the whole input, so `.multiline` no longer makes them match line by line. Use `isExtensible = true` with `MatchStart` and `MatchEnd` for that.
 - **`Essentials.HttpUrl` accepts more URLs**: Any top-level domain, domain names with fewer than three characters, and an optional port, path, query and fragment.
+- **`replace` inserts the replacement literally**: `$` and `\` no longer have a special meaning, as in `String.replace`. Previously `"$5"` threw an exception and backslashes were removed. Use the new `replaceAll` to insert captured groups: with `replace`, `$1` is now inserted as text.
 - Documented what custom `Pregex` implementations must return from `regex`.
 
 ### Removed

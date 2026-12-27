@@ -1,6 +1,6 @@
 package com.mariussoutier.scpregex.core
 
-import java.util.regex.Pattern
+import java.util.regex.{Matcher, Pattern}
 
 /**
  * A regular expression that can be combined with others.
@@ -103,7 +103,23 @@ trait Pregex {
     compiledPattern.split(text).toList
   }
 
+  /**
+   * Replaces all matches with the literal replacement, so `$` and `\` have no special meaning.
+   *
+   * To insert captured groups, use [[replaceAll]]. The two differ in the same way as in `java.lang.String`.
+   */
   def replace(text: String, replacement: String): String = {
+    compiledPattern.matcher(text).replaceAll(Matcher.quoteReplacement(replacement))
+  }
+
+  /**
+   * Replaces all matches with a replacement that can refer to captured groups, like Java's `Matcher.replaceAll`.
+   *
+   * A dollar sign followed by an index, or by a name in curly braces, inserts that group. Index 0 is the whole match.
+   * A backslash makes the next character literal. An invalid reference throws an exception as soon as there is a match,
+   * so use [[replace]] for text that is only known at runtime.
+   */
+  def replaceAll(text: String, replacement: String): String = {
     compiledPattern.matcher(text).replaceAll(replacement)
   }
 
