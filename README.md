@@ -317,6 +317,8 @@ val loginPattern = Capture(AnyWordChar.oneOrMore) + ":" + Capture(AnyDigit.oneOr
 
 > **Note:** When used as an extractor, the pattern must match the **entire** string (similar to Scala's built-in `Regex`).
 
+> **Note:** A group that didn't take part in the match is `null`, as with Scala's `Regex`. This happens for optional groups and in alternations. Wrap it in `Option(...)`, or use `getCaptures`, which returns options.
+
 #### Deconstructing Patterns
 
 You can also pattern match on a `Pregex` instance itself to retrieve its underlying regex string:
