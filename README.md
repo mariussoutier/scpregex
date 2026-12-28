@@ -123,6 +123,8 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
 
+Negative numbers, and a minimum greater than the maximum, throw an `IllegalArgumentException`.
+
 > **Note:** Java repeats some patterns recursively, so they can throw a `StackOverflowError` on inputs of several thousand characters. This affects a repeated pattern that contains an alternation, such as `(Pregex("ab") | AnyDigit).oneOrMore`, or a part of variable length, such as `(AnyLetter.oneOrMore + ",").oneOrMore`.
 >
 > - Limit the input length if it is untrusted. `Try` and `NonFatal` don't catch a `StackOverflowError`.
