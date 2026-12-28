@@ -64,6 +64,10 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     url.getCaptures("https://wikipedia.org") shouldBe List(List(Some("wikipedia")))
   }
 
+  it should "not capture anything by default" in {
+    Essentials.HttpUrl().getCaptures("http://www.google.com") shouldBe List(List())
+  }
+
   it should "match other top-level domains" in {
     val valid = List("https://soutier.de", "https://scala-lang.dev", "https://www.bbc.co.uk", "http://google.invalid", "https://a.xn--p1ai")
     valid.filterNot(Essentials.HttpUrl().matches) shouldBe empty
