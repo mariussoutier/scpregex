@@ -585,6 +585,12 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     }
   }
 
+  it should "refer to a group after the first one" in {
+    val pre = AnyLetter.capture + AnyDigit.capture + Backreference(2)
+    pre.matches("a11") shouldBe true
+    pre.matches("a1a") shouldBe false
+  }
+
   it should "reject invalid inline flags" in {
     List("", "-i", "z", "i\n", ":.*)|(?i").foreach { flag =>
       withClue(s"'$flag': ") {
