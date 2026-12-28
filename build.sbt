@@ -5,7 +5,7 @@ lazy val root = (project in file("."))
   .settings(
     name := "scpregex",
     organization := "com.mariussoutier",
-    version := "2.0.0",
+    version := "2.1.0",
     crossScalaVersions := Seq(scala213, scala3),
     scalaVersion := scala3,
     // Lets Scala 2.13 accept Scala 3 syntax such as `patterns*` and `String & Singleton`
