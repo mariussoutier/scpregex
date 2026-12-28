@@ -606,6 +606,6 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "support a Choice of many words" in {
     val words = (1 to 20000).map(i => s"w$i")
-    stackSafe(Choice(words.map(Pregex(_)): _*).matches("w20000")) shouldBe true
+    stackSafe(Choice(words.map(Pregex(_))*).matches("w20000")) shouldBe true
   }
 }

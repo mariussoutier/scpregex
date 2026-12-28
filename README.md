@@ -177,7 +177,8 @@ Without the wrapper, it depends on the Scala version:
 To combine a long list, such as words from a file, use a single `Choice`. Adding thousands of patterns one by one with `|` or `+` nests them so deeply that it throws a `StackOverflowError`:
 
 ```scala
-Choice(words.map(Pregex(_)): _*)
+Choice(words.map(Pregex(_))*)    // Scala 3, or Scala 2.13 with -Xsource:3
+Choice(words.map(Pregex(_)): _*) // Scala 2.13
 ```
 
 Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
