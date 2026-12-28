@@ -1,8 +1,5 @@
 val scala213 = "2.13.18"
-val scala3 = "3.3.9"
-
-// Stryker4s needs Scala 3.9 or 2.13. The sources are the same for all versions, so 2.13 is enough.
-addCommandAlias("mutationTest", s"++$scala213; stryker; ++$scala3")
+val scala3 = "3.9.0"
 
 lazy val root = (project in file("."))
   .settings(
@@ -11,6 +8,8 @@ lazy val root = (project in file("."))
     version := "2.0.0",
     crossScalaVersions := Seq(scala213, scala3),
     scalaVersion := scala3,
+    // Lets Scala 2.13 accept Scala 3 syntax such as `patterns*` and `String & Singleton`
+    scalacOptions ++= (if (scalaVersion.value.startsWith("2.")) Seq("-Xsource:3") else Nil),
     libraryDependencies ++= Seq(
       "org.scalatest" %% "scalatest" % "3.2.20" % Test,
       "org.scalatestplus" %% "scalacheck-1-19" % "3.2.20.0" % Test

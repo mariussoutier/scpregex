@@ -559,7 +559,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     cases.foreach { case (name, pre, modifier, flags, text) =>
       withClue(s"$name: ") {
         pre.toRegex.findFirstIn(text) shouldBe None
-        pre.toPattern(flags: _*).matcher(text).find() shouldBe true
+        pre.toPattern(flags*).matcher(text).find() shouldBe true
         modifier(pre).toRegex.findFirstIn(text) should not be empty
       }
     }
