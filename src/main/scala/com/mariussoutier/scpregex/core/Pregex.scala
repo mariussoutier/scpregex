@@ -227,7 +227,7 @@ object Pregex {
   def unapply(p: Pregex): Option[String] = Some(p.regex)
 
   @deprecated("Use Choice instead to avoid conflicts with scala.util.Either", "1.1.0")
-  def Either(patterns: Pregex*): Choice = Choice(patterns: _*)
+  def Either(patterns: Pregex*): Choice = Choice(patterns*)
 
   import scala.language.implicitConversions
 
@@ -237,5 +237,5 @@ object Pregex {
    * Computed strings are not converted, because `":" + AnyDigit` is a plain `String` in Scala
    * and would silently become literal text. Use `Pregex(s)` for those, and `Pregex(":") + AnyDigit`.
    */
-  implicit def stringToPregex[S <: String with Singleton](s: S): Pregex = Literal(s)
+  implicit def stringToPregex[S <: String & Singleton](s: S): Pregex = Literal(s)
 }
