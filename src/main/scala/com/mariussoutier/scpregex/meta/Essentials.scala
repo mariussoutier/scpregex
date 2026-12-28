@@ -73,9 +73,13 @@ object Essentials {
   /**
    * Matches an email address.
    * Based on a simplified version of RFC 5322.
+   *
+   * The part before the `@` has at most 64 characters, as defined in RFC 5321. With `isExtensible = true`, only the
+   * last 64 characters of a longer one are matched.
    */
   def Email(isExtensible: Boolean = false): Pregex = {
-    val user = (alphanum | AnyFrom("._%+-")).oneOrMore
+    // Without a limit, searching a long text without an `@` takes quadratic time
+    val user = (alphanum | AnyFrom("._%+-")).atLeastAtMost(1, 64)
     complete(user + "@" + domainName + "." + topLevelDomain, isExtensible)
   }
 
