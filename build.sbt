@@ -9,7 +9,8 @@ lazy val root = (project in file("."))
     crossScalaVersions := Seq(scala213, scala3),
     scalaVersion := scala3,
     libraryDependencies ++= Seq(
-      "org.scalatest" %% "scalatest" % "3.2.20" % Test
+      "org.scalatest" %% "scalatest" % "3.2.20" % Test,
+      "org.scalatestplus" %% "scalacheck-1-19" % "3.2.20.0" % Test
     ),
     description := "A human-readable regular expression library for Scala, ported from PRegEx.",
     licenses := List("MIT" -> uri("https://opensource.org/licenses/MIT")),
