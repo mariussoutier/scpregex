@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Property-based tests**: ScalaCheck generates random patterns and texts, and compares the results with a simple reference matcher that doesn't use regular expressions.
+
 ---
 
 ## [2.0.0] - 2026-12-27
