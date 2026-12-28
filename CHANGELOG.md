@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Property-based tests**: ScalaCheck generates random patterns and texts, and compares the results with a simple reference matcher that doesn't use regular expressions.
+- **Mutation testing**: `sbt mutationTest` runs Stryker4s, which changes the code in small ways and checks that a test fails. It also runs in CI, which fails if fewer than 90% of the changes are detected.
 
 ---
 
