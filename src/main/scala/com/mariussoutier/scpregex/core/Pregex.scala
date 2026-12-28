@@ -226,9 +226,6 @@ object Pregex {
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
 
-  @deprecated("Use Choice instead to avoid conflicts with scala.util.Either", "1.1.0")
-  def Either(patterns: Pregex*): Choice = Choice(patterns*)
-
   import scala.language.implicitConversions
 
   /**

@@ -362,7 +362,7 @@ Without boundaries, an extensible pattern can match a part of an invalid value, 
 
 If you are an AI agent using this library, please keep the following in mind to avoid common pitfalls:
 
-1. **Avoid Symbol Shadowing:** Some symbols like `Choice` (formerly `Either`) are designed to avoid conflicts with `scala.util.Either`. Prefer using `Choice` or the `|` operator for alternation.
+1. **Avoid Symbol Shadowing:** `Choice` has this name to avoid conflicts with `scala.util.Either`. Prefer using `Choice` or the `|` operator for alternation.
    - Example: `com.mariussoutier.scpregex.core.Choice("a", "b")`
 2. **Required Imports:** Always include both core imports to enable the DSL:
    ```scala
