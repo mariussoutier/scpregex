@@ -5,6 +5,8 @@ import com.mariussoutier.scpregex.core.{MatchEnd, MatchStart}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.concurrent.duration._
+
 class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   "Essentials.IPv4" should "match valid IPv4 addresses" in {
@@ -129,8 +131,19 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     email.matches("user@.com") shouldBe false
   }
 
-  it should "handle a very long local part" in {
-    stackSafe(Essentials.Email().matches("a" * 100000 + "@example.com")) shouldBe true
+  it should "limit the local part to 64 characters" in {
+    Essentials.Email().matches("a" * 64 + "@example.com") shouldBe true
+    Essentials.Email().matches("a" * 65 + "@example.com") shouldBe false
+    stackSafe(Essentials.Email().matches("a" * 100000 + "@example.com")) shouldBe false
+    Essentials.Email(isExtensible = true).findIn("b" + "a" * 64 + "@example.com") shouldBe
+      Some("a" * 64 + "@example.com")
+  }
+
+  it should "search long text without an email address in linear time" in {
+    // Takes well below a second. With an unlimited local part, it took more than 30 seconds.
+    val deadline = 10.seconds.fromNow
+    Essentials.Email(isExtensible = true).findIn("a" * 100000) shouldBe None
+    deadline.hasTimeLeft() shouldBe true
   }
 
   it should "not match malformed domains" in {

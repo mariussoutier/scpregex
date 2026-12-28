@@ -151,8 +151,14 @@ case class Literal(value: String) extends Pregex {
   }
 }
 
-/** Applies one or more flags to the given pattern only, not to patterns that are added afterwards. */
+/**
+ * Applies one or more flags to the given pattern only, not to patterns that are added afterwards.
+ *
+ * The supported flags are `i`, `d`, `m`, `s`, `u`, `x` and `U`.
+ */
 case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
+  require(flag.matches("[idmsuxU]+"), s"Invalid flags: '$flag'")
+
   override def regex: String = {
     val (flags, inner) = flattened
     scoped(flags.distinct, inner)

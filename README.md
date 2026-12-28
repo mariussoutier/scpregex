@@ -123,7 +123,11 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
 
-> **Note:** Java matches a repeated alternation recursively. Patterns such as `(Pregex("ab") | AnyDigit).oneOrMore` can therefore throw a `StackOverflowError` on inputs of several thousand characters. Limit the input length if it is untrusted. Choices that only consist of character classes are not affected. Raw patterns are not merged, so prefer `Pregex.raw("[a-f0-9]")` to `Pregex.raw("[a-f]") | AnyDigit`.
+> **Note:** Java repeats some patterns recursively, so they can throw a `StackOverflowError` on inputs of several thousand characters. This affects a repeated pattern that contains an alternation, such as `(Pregex("ab") | AnyDigit).oneOrMore`, or a part of variable length, such as `(AnyLetter.oneOrMore + ",").oneOrMore`.
+>
+> - Limit the input length if it is untrusted. `Try` and `NonFatal` don't catch a `StackOverflowError`.
+> - Make the outer quantifier possessive if the pattern doesn't rely on backtracking: `(Pregex("ab") | AnyDigit).oneOrMore.possessive`. It never gives a repetition back, so `(Pregex("ab") | AnyDigit).oneOrMore.possessive + "ab"` never matches. `.atomic` doesn't prevent the overflow.
+> - Choices that only consist of character classes are not affected. Raw patterns are not merged, so prefer `Pregex.raw("[a-f0-9]")` to `Pregex.raw("[a-f]") | AnyDigit`.
 
 Quantifiers are greedy by default. Change that directly after the quantifier:
 
@@ -169,6 +173,13 @@ Without the wrapper, it depends on the Scala version:
 | Variable or parameter: `Choice(sep, "-")` | doesn't compile | compiles |
 | Stable `val` member: `Choice(config.separator, "-")` | doesn't compile | compiles |
 | `def` or computed string: `Choice(name.trim, "-")` | doesn't compile | doesn't compile |
+
+To combine a long list, such as words from a file, use a single `Choice`. Adding thousands of patterns one by one with `|` or `+` nests them so deeply that it throws a `StackOverflowError`:
+
+```scala
+Choice(words.map(Pregex(_))*)    // Scala 3, or Scala 2.13 with -Xsource:3
+Choice(words.map(Pregex(_)): _*) // Scala 2.13
+```
 
 Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
 
@@ -332,7 +343,7 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 
 - `IPv4()`: An IPv4 address with octets from 0 to 255, without leading zeros.
 - `HttpUrl()`: A web URL with any top-level domain, and optionally a port, path, query and fragment. `captureDomain = true` captures the domain name.
-- `Email()`: An email address.
+- `Email()`: An email address with up to 64 characters before the `@`.
 - `HexColor()`: A color code such as `#abc` or `#AABBCC`.
 - `Date()`: A date as `YYYY-MM-DD`. The length of the month is not checked, so `2026-02-30` matches. Use `LocalDate.parse` to validate dates.
 - `Time()`: A 24-hour time as `HH:MM`, or as `HH:MM:SS` with `includeSeconds = true`.

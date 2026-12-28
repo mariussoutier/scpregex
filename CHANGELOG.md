@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **`Essentials.Email` limits the part before the `@` to 64 characters**, as defined in RFC 5321. With `isExtensible = true`, only the last 64 characters of a longer one are matched.
+- **Group names, group indexes and inline flags are validated**: `capture(name)`, `backref`, `NamedCapture`, `Backreference`, `NamedBackreference` and `InlineFlag` now throw an `IllegalArgumentException` for invalid values. Previously a name such as `"a>.*)|(?<b"` changed the pattern, and `Backreference(-1)` matched the text `-1`.
+- Documented which repeated patterns can overflow the stack on long input and how to avoid it, and how to build a `Choice` from many words.
+
+### Fixed
+- **Slow search in `Essentials.Email`**: Searching a long text without an `@` with `isExtensible = true` no longer takes quadratic time. Previously 50,000 letters took about 11 seconds.
+
 ---
 
 ## [2.1.0] - 2026-12-28

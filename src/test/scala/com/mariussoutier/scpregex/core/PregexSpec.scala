@@ -567,4 +567,54 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
       }
     }
   }
+
+  it should "reject invalid group names" in {
+    val invalid = List("", "1a", "a b", "a_b", "\u00fc", "a\n", "a>.*)|(?<b")
+    invalid.foreach { name =>
+      withClue(s"'$name': ") {
+        an[IllegalArgumentException] should be thrownBy AnyDigit.capture(name)
+        an[IllegalArgumentException] should be thrownBy NamedBackreference(name)
+      }
+    }
+    (AnyDigit.capture("a1B") + NamedBackreference("a1B")).matches("11") shouldBe true
+  }
+
+  it should "reject invalid group indexes" in {
+    List(-1, 0).foreach { index =>
+      an[IllegalArgumentException] should be thrownBy Backreference(index)
+    }
+  }
+
+  it should "refer to a group after the first one" in {
+    val pre = AnyLetter.capture + AnyDigit.capture + Backreference(2)
+    pre.matches("a11") shouldBe true
+    pre.matches("a1a") shouldBe false
+  }
+
+  it should "reject invalid inline flags" in {
+    List("", "-i", "z", "i\n", ":.*)|(?i").foreach { flag =>
+      withClue(s"'$flag': ") {
+        an[IllegalArgumentException] should be thrownBy InlineFlag(AnyDigit, flag)
+      }
+    }
+    InlineFlag(AnyDigit, "idmsuxU").matches("1") shouldBe true
+  }
+
+  it should "repeat complex patterns possessively on long input" in {
+    val cases = List[(Quantifier, String)](
+      (Pregex("ab") | AnyDigit).oneOrMore -> "ab",
+      (AnyLetter.oneOrMore + ",").oneOrMore -> "ab,",
+      (Pregex("a") + Pregex("b").optional).oneOrMore -> "ab"
+    )
+    cases.foreach { case (pattern, text) =>
+      withClue(s"$pattern: ") {
+        stackSafe(pattern.possessive.matches(text * 100000)) shouldBe true
+      }
+    }
+  }
+
+  it should "support a Choice of many words" in {
+    val words = (1 to 20000).map(i => s"w$i")
+    stackSafe(Choice(words.map(Pregex(_))*).matches("w20000")) shouldBe true
+  }
 }
