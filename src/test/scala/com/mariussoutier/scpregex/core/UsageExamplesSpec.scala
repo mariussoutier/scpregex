@@ -50,14 +50,19 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
   }
 
   "Lookahead" should "be used for passwords with requirements" in {
-    // Password with at least 8 characters, must contain a digit and an uppercase letter
-    val password = 
-    AnyDigit.oneOrMore.precededBy(Any.zeroOrMore) + 
-    AnyUppercaseLetter.oneOrMore.precededBy(Any.zeroOrMore) +
-    Any.atLeast(8)
-    
-    // Actually, Pregex's current FollowedBy/PrecededBy are defined on a pattern.
-    // Let's use it to match words followed by a colon
+    // At least 8 characters, must contain a digit and an uppercase letter
+    val start = Pregex("")
+    val containsDigit = start.followedBy(Any.zeroOrMore + AnyDigit)
+    val containsUppercase = start.followedBy(Any.zeroOrMore + AnyUppercaseLetter)
+    val password = containsDigit + containsUppercase + Any.atLeast(8)
+
+    password.matches("Passw0rd") shouldBe true
+    password.matches("passw0rd") shouldBe false
+    password.matches("Password") shouldBe false
+    password.matches("Passw0r") shouldBe false
+  }
+
+  it should "find words followed by a colon" in {
     val wordBeforeColon = AnyLetter.oneOrMore.followedBy(":")
     wordBeforeColon.getMatches("Key: Value") shouldBe List("Key")
   }
