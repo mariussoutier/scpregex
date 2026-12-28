@@ -309,6 +309,9 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     (Literal("a") + InputEnd).getMatches("a\n") shouldBe List()
 
     (Literal("a") + InputEndBeforeNewline).getMatches("a\n") shouldBe List("a")
+    (Literal("a") + InputEndBeforeNewline).getMatches("a") shouldBe List("a")
+    (Literal("a") + InputEndBeforeNewline).getMatches("ab") shouldBe List()
+    (Literal("a") + InputEndBeforeNewline).getMatches("a\nb") shouldBe List()
   }
 
   it should "apply followedBy to every branch of a choice" in {
