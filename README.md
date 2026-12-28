@@ -11,7 +11,7 @@ A human-readable, programmable regular expression library for Scala. Ported from
 - **Human-Readable API**: Use English-like names for regex components instead of cryptic symbols.
 - **Type-Safe**: Leverage Scala's type system to build patterns.
 - **Composable**: Combine small patterns into larger ones using operators.
-- **Cross-Compiled**: Supports Scala 2.13 and Scala 3.3+ (LTS).
+- **Cross-Compiled**: Supports Scala 2.13 and Scala 3.9+ (LTS, needs JDK 17).
 - **No Dependencies**: Built on top of the standard `java.util.regex` engine.
 
 ## Installation

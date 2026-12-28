@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Property-based tests**: ScalaCheck generates random patterns and texts, and compares the results with a simple reference matcher that doesn't use regular expressions.
-- **Mutation testing**: `sbt mutationTest` runs Stryker4s, which changes the code in small ways and checks that a test fails. It also runs in CI, which fails if fewer than 90% of the changes are detected.
+- **Mutation testing**: `sbt stryker` runs Stryker4s, which changes the code in small ways and checks that a test fails. It also runs in CI, which fails if fewer than 90% of the changes are detected.
+
+### Changed
+- Upgraded Scala 3 from `3.3.9` to `3.9.0`, the current LTS version. Scala 3 projects now need Scala 3.9 and JDK 17 or later. Scala 2.13 projects are not affected.
 
 ---
 

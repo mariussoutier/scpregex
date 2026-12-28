@@ -1,8 +1,5 @@
 val scala213 = "2.13.18"
-val scala3 = "3.3.9"
-
-// Stryker4s needs Scala 3.9 or 2.13. The sources are the same for all versions, so 2.13 is enough.
-addCommandAlias("mutationTest", s"++$scala213; stryker; ++$scala3")
+val scala3 = "3.9.0"
 
 lazy val root = (project in file("."))
   .settings(
