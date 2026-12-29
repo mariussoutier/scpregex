@@ -12,12 +12,16 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21] # the oldest supported version, and the one used for development
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ matrix.java }}
           cache: sbt
       - uses: sbt/setup-sbt@v1
       - name: Check that Scalafix exceptions name a rule and a reason

@@ -212,9 +212,13 @@ object ReferenceMatcher {
   private def isLineBreak(char: Char, flags: Set[Char]): Boolean =
     if (flags('d')) char == '\n' else "\n\r\u0085\u2028\u2029".contains(char)
 
-  /** `\b`. Since Java 19, only ASCII characters are word characters by default. */
+  /** Whether `\b` only treats ASCII characters as word characters by default, unlike before Java 19. */
+  val hasAsciiWordBoundary: Boolean = Runtime.version().feature() >= 19
+
+  /** `\b`. Before Java 19, it always used the Unicode rules, although `\w` didn't. */
   private def isWordBoundary(text: String, index: Int, flags: Set[Char]): Boolean = {
-    def isWord(i: Int): Boolean = text.lift(i).exists(contains(AnyWordChar, _, flags))
+    val wordFlags = if (hasAsciiWordBoundary) flags else flags + 'U'
+    def isWord(i: Int): Boolean = text.lift(i).exists(contains(AnyWordChar, _, wordFlags))
     isWord(index - 1) != isWord(index)
   }
 
@@ -234,9 +238,9 @@ object ReferenceMatcher {
     characterClass match {
       case AnyDigit => if (unicode) char.isDigit else in(digits)
       case AnyWordChar => if (unicode) char.isLetterOrDigit || char == '_' else in(lower ++ upper ++ digits :+ '_')
-      case AnyLetter => in(lower ++ upper)
-      case AnyLowercaseLetter => in(lower)
-      case AnyUppercaseLetter => in(upper)
+      case AnyLetter => if (unicode) char.isLetter else in(lower ++ upper)
+      case AnyLowercaseLetter => if (unicode) variants(char, flags).exists(_.isLower) else in(lower)
+      case AnyUppercaseLetter => if (unicode) variants(char, flags).exists(_.isUpper) else in(upper)
       case AnyWhitespace => in(if (unicode) whitespace ++ "\u0085\u00A0\u2028\u2029" else whitespace)
       case AnyFrom(chars) => in(chars.toSeq)
       case AnyButDigit | AnyButWordChar | AnyButLetter | AnyButLowercaseLetter | AnyButUppercaseLetter |

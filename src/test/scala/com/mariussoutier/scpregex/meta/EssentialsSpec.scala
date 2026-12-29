@@ -123,6 +123,31 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     url.findCapturesIn("https://www.google.com/search?q=scala") shouldBe List(List(Some("google")))
   }
 
+  it should "ignore the case of the protocol, www and international top-level domains" in {
+    val valid = List("HTTP://google.com", "Https://GOOGLE.COM", "https://a.XN--p1ai")
+    valid.filterNot(Essentials.HttpUrl().matches) shouldBe empty
+    Essentials.HttpUrl(captureDomain = true).findCapturesIn("https://WWW.google.com") shouldBe
+      List(List(Some("google")))
+  }
+
+  it should "match every port from 1 to 65535" in {
+    val url = Essentials.HttpUrl()
+    (1 to 65535).filterNot(port => url.matches(s"google.com:$port")) shouldBe empty
+  }
+
+  it should "not match ports that are out of range or have leading zeros" in {
+    val url = Essentials.HttpUrl()
+    (65536 to 100000).filter(port => url.matches(s"google.com:$port")) shouldBe empty
+    List("", "0", "00000", "080").filter(port => url.matches(s"google.com:$port")) shouldBe empty
+  }
+
+  it should "find the whole port in a text if extensible" in {
+    val url = Essentials.HttpUrl(isExtensible = true)
+    List("80", "8080", "10000", "59999", "65535").foreach { port =>
+      url.findIn(s"see google.com:$port for more") shouldBe Some(s"google.com:$port")
+    }
+  }
+
   "Essentials.Email" should "match valid email addresses" in {
     val email = Essentials.Email()
     email.matches("test@example.com") shouldBe true
@@ -138,7 +163,20 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     email.matches("user@.com") shouldBe false
   }
 
+  it should "ignore the case of international top-level domains" in {
+    Essentials.Email().matches("user@example.XN--p1ai") shouldBe true
+  }
+
+  it should "only match single dots within the local part" in {
+    val invalid = List(".", "..", ".a", "a.", "a..b").map(_ + "@example.com")
+    invalid.filter(Essentials.Email().matches) shouldBe empty
+    val valid = List("a.b", "a.b.c", "_", "a.-").map(_ + "@example.com")
+    valid.filterNot(Essentials.Email().matches) shouldBe empty
+  }
+
   it should "limit the local part to 64 characters" in {
+    Essentials.Email().matches("a." * 31 + "aa@example.com") shouldBe true
+    Essentials.Email().matches("a." * 32 + "a@example.com") shouldBe false
     Essentials.Email().matches("a" * 64 + "@example.com") shouldBe true
     Essentials.Email().matches("a" * 65 + "@example.com") shouldBe false
     stackSafe(Essentials.Email().matches("a" * 100000 + "@example.com")) shouldBe false

@@ -8,15 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Upgrading to 3.0
+- JDK 17 is now the minimum for Scala 2.13 as well, not only for Scala 3. The library is compiled with `-release:17`, and CI runs the tests on JDK 17 and 21.
 - Rename `getMatches` to `findAllIn` and `getCaptures` to `findCapturesIn`.
 - Replace `Pregex.Either(...)` with `Choice(...)`.
 - Invalid group names, group indexes, inline flags and numbers of repetitions now throw an `IllegalArgumentException` when the pattern is created. This matters if they come from user input.
 - Replace your own implementations of `Pregex` with `Pregex.raw("...")`.
 - Using a pattern with a `Backreference` to a group that doesn't exist now throws an `IllegalArgumentException`.
 - An empty `Choice()` no longer matches anything. This matters if you build it from a list that can be empty.
-- `Essentials.Email` no longer matches addresses with more than 64 characters before the `@`.
+- `Essentials.Email` no longer matches addresses with more than 64 characters before the `@`, or with a dot at its start or end or next to another dot.
+- `Essentials.HttpUrl` no longer matches ports above 65535 or with leading zeros.
+- `AnyLetter`, `AnyLowercaseLetter` and `AnyUppercaseLetter` now match all Unicode letters if `unicodeCharClass` is applied to them.
 
 ### Added
+- **`split` with a limit**: `split(text, -1)` keeps empty parts at the end, which `split(text)` drops. A positive limit is the maximum number of parts.
 - **Strict compiler flags**: sbt-tpolecat enables more warnings and turns them into errors on both Scala versions.
 - **Scalafmt**: `sbt "scalafmtAll; scalafmtSbt"` formats the code. CI checks the formatting.
 - **Scalafix**: `sbt "scalafixAll --check"` rejects `var`, `null`, `return`, `while`, casts, mutable collections, getters, skipped tests, suppressed warnings, unfinished code and public members without an explicit type. It also runs in CI.
@@ -29,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Essentials.Email` limits the part before the `@` to 64 characters**, as defined in RFC 5321. With `isExtensible = true`, only the last 64 characters of a longer one are matched.
 - **Group names, group indexes and inline flags are validated**: `capture(name)`, `backref`, `NamedCapture`, `Backreference`, `NamedBackreference` and `InlineFlag` now throw an `IllegalArgumentException` for invalid values. Previously a name such as `"a>.*)|(?<b"` changed the pattern, and `Backreference(-1)` matched the text `-1`.
 - **Numbers of repetitions are validated**: `exactly`, `atLeast`, `atMost` and `atLeastAtMost` now throw an `IllegalArgumentException` for negative numbers, or if the minimum is greater than the maximum. Previously they threw a `PatternSyntaxException`, but only when the pattern was first used.
+- **`unicodeCharClass` applies to letters**: `AnyLetter`, `AnyLowercaseLetter`, `AnyUppercaseLetter` and their negated versions now compile to `\p{Alpha}`, `\p{Lower}` and `\p{Upper}`. By default, they still only cover ASCII. Previously `AnyLetter.unicodeCharClass` didn't match `ü`, although `AnyWordChar.unicodeCharClass` did.
+- **`|` adds branches to an existing `Choice`** instead of nesting it: `a | b | c` is now the same as `Choice(a, b, c)`.
+- **`Essentials.HttpUrl` only matches ports from 1 to 65535**, without leading zeros.
+- **`Essentials.Email` only matches single dots before the `@`**, and not at the start or end. Previously `..@example.com` matched.
+- Documented the behavior of `MatchStart`, `MatchEnd` and `WordBoundary` at line breaks and non-ASCII letters, the numbering of groups in a lookbehind, and `Pattern.LITERAL`.
 - Documented that groups which didn't take part in a match are `null` when a pattern is used as an extractor.
 - Documented which repeated patterns can overflow the stack on long input and how to avoid it, and how to build a `Choice` from many words.
 
@@ -36,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Pregex.Either`**: Use `Choice`, which does the same. It was deprecated since `1.1.0`.
 
 ### Fixed
+- **Reference to a later group with several digits**: `Pregex("a").capture + Backreference(11)`, followed by ten more groups, now throws an `IllegalArgumentException`. Java read it as group 1 followed by the text `1`.
+- **`toPattern` with combined flags**: `Backreference(1).toPattern(Pattern.LITERAL | Pattern.CASE_INSENSITIVE)` no longer throws an exception.
+- **Stack overflow with many `|`**: Thousands of patterns can now be combined one by one with `|`.
+- **Case of protocol and domain**: `Essentials.HttpUrl` ignores the case of `http://` and `www.`, and like `Essentials.Email` that of `xn--`. Previously `captureDomain = true` captured `WWW.google` in `https://WWW.google.com`.
 - **Slow search in `Essentials.Email`**: Searching a long text without an `@` with `isExtensible = true` no longer takes quadratic time. Previously 50,000 letters took about 11 seconds.
 - **Wrong text for a repeated capture**: `(AnyDigit.capture.oneOrMore + AnyDigit).findCapturesIn("12")` now returns `1` instead of `2`. The regex contained an extra group, `(?:(\d))+`, which Java doesn't handle correctly. It can still report the wrong text if a capture is only a part of what is repeated, as in `(AnyDigit.capture + ",").oneOrMore`.
 

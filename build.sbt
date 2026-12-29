@@ -14,6 +14,8 @@ lazy val root = (project in file("."))
       // Rejects `f(1, 2)` if `f` expects a tuple. Scala 2.13 already does this with the flags of sbt-tpolecat.
       else "-language:noAutoTupling"
     },
+    // The oldest supported JDK. Also rejects APIs that were added later.
+    scalacOptions += "-release:17",
     // sbt-tpolecat enables strict warnings and turns them into errors. ScalaTest assertions return a value, which this
     // warning would report for all but the last one in a test.
     Test / tpolecatExcludeOptions += org.typelevel.scalacoptions.ScalacOptions.warnNonUnitStatement,

@@ -133,9 +133,9 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   }
 
   it should "merge a choice of character classes into a single class" in {
-    (AnyLetter | AnyDigit).regex shouldBe "[[a-zA-Z]\\d]"
-    (AnyLetter | AnyDigit | AnyFrom("-")).regex shouldBe "[[a-zA-Z]\\d[\\-]]"
-    Choice(AnyDigit, AnyLetter | AnyFrom("-")).regex shouldBe "[\\d[a-zA-Z][\\-]]"
+    (AnyLetter | AnyDigit).regex shouldBe "[\\p{Alpha}\\d]"
+    (AnyLetter | AnyDigit | AnyFrom("-")).regex shouldBe "[\\p{Alpha}\\d[\\-]]"
+    Choice(AnyDigit, AnyLetter | AnyFrom("-")).regex shouldBe "[\\d\\p{Alpha}[\\-]]"
   }
 
   it should "not merge a choice with other patterns" in {
@@ -191,16 +191,16 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     digit.negate.regex shouldBe "\\D"
 
     val letter = AnyLetter
-    letter.regex shouldBe "[a-zA-Z]"
-    letter.negate.regex shouldBe "[^a-zA-Z]"
+    letter.regex shouldBe "\\p{Alpha}"
+    letter.negate.regex shouldBe "\\P{Alpha}"
 
     val lowercase = AnyLowercaseLetter
-    lowercase.regex shouldBe "[a-z]"
-    lowercase.negate.regex shouldBe "[^a-z]"
+    lowercase.regex shouldBe "\\p{Lower}"
+    lowercase.negate.regex shouldBe "\\P{Lower}"
 
     val uppercase = AnyUppercaseLetter
-    uppercase.regex shouldBe "[A-Z]"
-    uppercase.negate.regex shouldBe "[^A-Z]"
+    uppercase.regex shouldBe "\\p{Upper}"
+    uppercase.negate.regex shouldBe "\\P{Upper}"
 
     val word = AnyWordChar
     word.regex shouldBe "\\w"
@@ -405,7 +405,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
     val named = AnyDigit.oneOrMore.capture("num") + " " + AnyLetter.oneOrMore.capture("str")
     named.findCapturesIn("123 abc") shouldBe List(List(Some("123"), Some("abc")))
-    named.regex shouldBe "(?<num>(?:\\d)+)\\Q \\E(?<str>(?:[a-zA-Z])+)"
+    named.regex shouldBe "(?<num>(?:\\d)+)\\Q \\E(?<str>(?:\\p{Alpha})+)"
 
     val backrefIdx = AnyDigit.capture + " " + Backreference(1)
     backrefIdx.findAllIn("1 1") shouldBe List("1 1")
@@ -459,8 +459,46 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     (AnyDigit.capture + named).matches("1aa") shouldBe true
   }
 
+  it should "reject references with several digits to groups that come later" in {
+    val laterGroups = Pregex.raw("(b)" * 10)
+    val invalid = List(
+      Pregex("a").capture + Backreference(11) + laterGroups,
+      Pregex("a").capture.precededBy(Backreference(10)) + laterGroups,
+      // The comment contains no group, although it looks like one
+      (Pregex.raw("(a)" * 9 + "# (b)\n") + Backreference(10)).comments + laterGroups
+    )
+    invalid.foreach { pattern =>
+      withClue(s"$pattern: ") {
+        an[IllegalArgumentException] should be thrownBy pattern.toPattern
+        an[IllegalArgumentException] should be thrownBy pattern.toPattern(Pattern.DOTALL)
+      }
+    }
+    // The flag is only known when the pattern is compiled
+    val commented = Pregex.raw("(a)# (b)\n") + Pregex.raw("(b)" * 8) + Backreference(10) + Pregex("c").capture
+    commented.toPattern.matcher("").groupCount() shouldBe 11
+    an[IllegalArgumentException] should be thrownBy commented.toPattern(Pattern.COMMENTS)
+  }
+
+  it should "accept references with several digits to groups that come before" in {
+    val nineGroups = Pregex.raw("(b)" * 9)
+    (nineGroups + Pregex("c").capture + Backreference(10) + "d").matches("b" * 9 + "ccd") shouldBe true
+    (nineGroups + Pregex("c").capture("name") + Backreference(10)).matches("b" * 9 + "cc") shouldBe true
+    // The regex starts with the assertion
+    Backreference(10).precededBy(nineGroups + Pregex("c").capture).findAllIn("b" * 9 + "cc") shouldBe List("c")
+    // A raw pattern can refer to a named group outside of it
+    val named = Pregex("c").capture("name") + Pregex.raw("\\k<name>") + nineGroups + Backreference(10)
+    named.matches("cc" + "b" * 10) shouldBe true
+  }
+
+  it should "accept references with one digit to groups that come later" in {
+    // The second repetition refers to a group of the first one
+    (Backreference(2) + "c" | Pregex("a").capture + Pregex("b").capture).oneOrMore.matches("abbc") shouldBe true
+  }
+
   it should "not check references if the whole pattern is literal text" in {
     Backreference(1).toPattern(Pattern.LITERAL).matcher("\\1").matches() shouldBe true
+    val flags = Pattern.LITERAL | Pattern.CASE_INSENSITIVE
+    Backreference(1).toPattern(flags).matcher("\\1").matches() shouldBe true
   }
 
   it should "handle findIn" in {
@@ -702,5 +740,65 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "support a Choice of many words" in {
     val words = (1 to 20000).map(i => s"w$i")
     stackSafe(Choice(words.map(Pregex(_))*).matches("w20000")) shouldBe true
+  }
+
+  it should "support adding many words one by one with |" in {
+    val words = (1 to 20000).map(i => Pregex(s"w$i"))
+    stackSafe(words.foldLeft(Choice(): Pregex)(_ | _).matches("w20000")) shouldBe true
+    stackSafe(words.foldRight(Choice(): Pregex)(_ | _).matches("w20000")) shouldBe true
+  }
+
+  it should "add the branches of a choice with |" in {
+    (Pregex("a") | "b" | "c") shouldBe Choice("a", "b", "c")
+    (Pregex("a") | (Pregex("b") | "c")) shouldBe Choice("a", "b", "c")
+  }
+
+  it should "include all letters with unicodeCharClass" in {
+    val lower = "\u00fc"
+    val upper = "\u00dc"
+    List(
+      AnyLetter,
+      AnyLowercaseLetter,
+      AnyButUppercaseLetter
+    ).filterNot(_.unicodeCharClass.matches(lower)) shouldBe empty
+    List(
+      AnyLetter,
+      AnyUppercaseLetter,
+      AnyButLowercaseLetter
+    ).filterNot(_.unicodeCharClass.matches(upper)) shouldBe empty
+    AnyButLetter.unicodeCharClass.matches(lower) shouldBe false
+    (AnyLetter | AnyDigit).unicodeCharClass.matches(lower) shouldBe true
+    AnyLetter.matches(lower) shouldBe false
+    AnyButLetter.matches(lower) shouldBe true
+  }
+
+  it should "split a text" in {
+    val comma = Pregex(",")
+    comma.split("a,b") shouldBe List("a", "b")
+    comma.split(",,a,b,,") shouldBe List("", "", "a", "b")
+    comma.split(",") shouldBe List()
+    comma.split("") shouldBe List("")
+  }
+
+  it should "split a text with a limit" in {
+    val comma = Pregex(",")
+    comma.split(",a,b,,", -1) shouldBe List("", "a", "b", "", "")
+    comma.split("a,b,c", 2) shouldBe List("a", "b,c")
+    comma.split("a,b,,", 0) shouldBe List("a", "b")
+  }
+
+  it should "behave as documented at line breaks, at non-ASCII letters and in an empty text" in {
+    (AnyDigit + MatchEnd).findIn("1\n") shouldBe Some("1")
+    (AnyDigit + InputEnd).findIn("1\n") shouldBe None
+    MatchStart.matches("") shouldBe true
+    MatchStart.multiline.matches("") shouldBe false
+    val word = WordBoundary + "\u00fcber" + WordBoundary
+    word.findIn("\u00fcber") shouldBe (if (ReferenceMatcher.hasAsciiWordBoundary) None else Some("\u00fcber"))
+    word.unicodeCharClass.findIn("\u00fcber") shouldBe Some("\u00fcber")
+  }
+
+  it should "number the groups of a lookbehind first" in {
+    val pre = Pregex("b").capture.precededBy(Pregex("a").capture)
+    pre.findCapturesIn("ab") shouldBe List(List(Some("a"), Some("b")))
   }
 }
