@@ -69,12 +69,19 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
   }
 
   it should "match other top-level domains" in {
-    val valid = List("https://soutier.de", "https://scala-lang.dev", "https://www.bbc.co.uk", "http://google.invalid", "https://a.xn--p1ai")
+    val valid = List(
+      "https://soutier.de",
+      "https://scala-lang.dev",
+      "https://www.bbc.co.uk",
+      "http://google.invalid",
+      "https://a.xn--p1ai"
+    )
     valid.filterNot(Essentials.HttpUrl().matches) shouldBe empty
   }
 
   it should "not match without a valid top-level domain" in {
-    val invalid = List("http://google", "http://google.c", "http://google.123", "http://google.xn--", "http://google.xn--a-")
+    val invalid =
+      List("http://google", "http://google.c", "http://google.123", "http://google.xn--", "http://google.xn--a-")
     invalid.filter(Essentials.HttpUrl().matches) shouldBe empty
   }
 
@@ -224,7 +231,7 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     val time = Essentials.Time()
     time.matches("12:34") shouldBe true
     time.matches("12:34:56") shouldBe false
-    
+
     val timeWithSecs = Essentials.Time(includeSeconds = true)
     timeWithSecs.matches("12:34:56") shouldBe true
   }

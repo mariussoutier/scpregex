@@ -28,7 +28,7 @@ jobs:
             echo "$invalid"
             exit 1
           fi
-      - run: sbt "scalafixAll --check"
+      - run: sbt "scalafmtCheckAll; scalafmtSbtCheck; scalafixAll --check"
       - run: sbt +test
 
   mutation-test:

@@ -2,22 +2,23 @@ package com.mariussoutier.scpregex.core
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
 import Pregex._
 
 class IntroductionUsageExampleSpec extends AnyFlatSpec with Matchers {
 
   "Introduction usage example" should "match URLs and IP addresses with ports" in {
-    // We construct a Pregex instance that will match any URL that ends with 
-    // either ".com" or ".org" as well as any IP address for which a 
-    // 4-digit port number is specified. 
+    // We construct a Pregex instance that will match any URL that ends with
+    // either ".com" or ".org" as well as any IP address for which a
+    // 4-digit port number is specified.
     // In the case of a URL, we would like for its domain name to be separately captured.
 
     val httpProtocol = (Pregex("http") + Optional("s") + "://").optional
     val www = (Pregex("www") + ".").optional
     val domainName = (
-      (AnyLetter | AnyDigit) + 
-      (AnyLetter | AnyDigit | AnyFrom("-.")).atLeastAtMost(1, 61) + 
-      (AnyLetter | AnyDigit)
+      (AnyLetter | AnyDigit) +
+        (AnyLetter | AnyDigit | AnyFrom("-.")).atLeastAtMost(1, 61) +
+        (AnyLetter | AnyDigit)
     ).capture
     val tld = Pregex(".") + Choice(Literal("com"), Literal("org"))
     val url = httpProtocol + www + domainName + tld
@@ -28,7 +29,7 @@ class IntroductionUsageExampleSpec extends AnyFlatSpec with Matchers {
     val ipWithPort = ipAddress + port
 
     val text = "You can find me at https://www.google.com or at 127.0.0.1:8080."
-    
+
     val pattern = url | ipWithPort
 
     val matches = pattern.getMatches(text)

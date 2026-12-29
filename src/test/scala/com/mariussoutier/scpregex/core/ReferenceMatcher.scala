@@ -29,7 +29,7 @@ object ReferenceMatcher {
     }
 
     def precededBy(assertion: Pregex): Boolean =
-      (0 to start).exists(from => ends(assertion, text, from, ignoreCase).contains(start))
+      0.to(start).exists(ends(assertion, text, _, ignoreCase).contains(start))
 
     def startIf(condition: Boolean): Set[Int] = if (condition) Set(start) else Set.empty
 

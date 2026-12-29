@@ -1,7 +1,7 @@
 package com.mariussoutier.scpregex.meta
 
-import com.mariussoutier.scpregex.core._
 import com.mariussoutier.scpregex.core.Pregex._
+import com.mariussoutier.scpregex.core._
 
 /**
  * Pre-defined patterns for common formats.
@@ -117,5 +117,8 @@ object Essentials {
    * Matches a UUID/GUID.
    */
   def Uuid(isExtensible: Boolean = false): Pregex =
-    complete(hexDigit.exactly(8) + (Pregex("-") + hexDigit.exactly(4)).exactly(3) + "-" + hexDigit.exactly(12), isExtensible)
+    complete(
+      hexDigit.exactly(8) + (Pregex("-") + hexDigit.exactly(4)).exactly(3) + "-" + hexDigit.exactly(12),
+      isExtensible
+    )
 }

@@ -67,8 +67,13 @@ object PregexGenerators {
       n <- Gen.choose(0, 2)
       m <- Gen.choose(n, 3)
       quantifier <- Gen.oneOf(
-        body.optional, body.oneOrMore, body.zeroOrMore,
-        body.exactly(n), body.atLeast(n), body.atMost(m), body.atLeastAtMost(n, m)
+        body.optional,
+        body.oneOrMore,
+        body.zeroOrMore,
+        body.exactly(n),
+        body.atLeast(n),
+        body.atMost(m),
+        body.atLeastAtMost(n, m)
       )
     } yield quantifier
   }

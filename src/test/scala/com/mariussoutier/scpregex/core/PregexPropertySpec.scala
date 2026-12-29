@@ -4,6 +4,7 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
+
 import PregexGenerators._
 
 /** Rules that must hold for all patterns and texts. A failure prints the pattern and the text that break the rule. */
