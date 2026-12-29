@@ -207,10 +207,11 @@ case class Choice(patterns: Pregex*) extends Pregex {
   override def regex: String = patterns match {
     case Seq() => ""
     case Seq(single) => single.regex
-    case _ => characterClasses match {
-      case Some(classes) => classes.map(_.regex).mkString("[", "", "]")
-      case None => patterns.map(p => s"(?:${p.regex})").mkString("|")
-    }
+    case _ =>
+      characterClasses match {
+        case Some(classes) => classes.map(_.regex).mkString("[", "", "]")
+        case None => patterns.map(p => s"(?:${p.regex})").mkString("|")
+      }
   }
 
   /** The branches, including those of nested choices, if all of them are character classes. */
