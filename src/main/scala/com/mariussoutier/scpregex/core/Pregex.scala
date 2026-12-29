@@ -5,23 +5,12 @@ import java.util.regex.{Matcher, Pattern}
 /**
  * A regular expression that can be combined with others.
  *
- * Every `Pregex` is a complete pattern: it is valid on its own and keeps its meaning wherever it is placed.
- * If you implement this trait yourself, see [[regex]] for what that requires.
+ * Every `Pregex` is a complete pattern: it is valid on its own and keeps its meaning wherever it is placed. The compiler
+ * can't check this for other implementations, so only this library can extend the class. Use [[Pregex.raw]] for a regex
+ * that the library doesn't cover.
  */
-trait Pregex {
-  /**
-   * The underlying regex string.
-   *
-   * Combinators such as `+` and `followedBy` insert this string next to other regex parts without grouping it,
-   * because they can't know the structure of a custom implementation. Implementations must therefore:
-   *
-   *  - return a complete regex, not a fragment such as `"(a"` or `"+"`
-   *  - wrap a top-level alternation in a group: `"(?:a|b)"` instead of `"a|b"`
-   *  - limit inline flags to a group: `"(?i:a)"` instead of `"(?i)a"`
-   *  - always return the same value, since the compiled pattern is cached
-   *
-   * To use an existing regex string, prefer [[RawPregex]], which is grouped automatically.
-   */
+abstract class Pregex private[core] () {
+  /** The underlying regex string. */
   def regex: String
 
   /** The regex in a form that can safely be placed next to other regex parts. */

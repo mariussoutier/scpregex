@@ -301,19 +301,11 @@ A raw pattern must be a **complete** regex. It is treated as one unit and groupe
 
 ### Custom Patterns
 
-You can implement `Pregex` yourself. The library doesn't know the structure of your regex and doesn't group it for you, so `regex` must:
-
-- be a complete regex, not a fragment
-- wrap a top-level alternation in a group: `(?:a|b)` instead of `a|b`
-- limit inline flags to a group: `(?i:a)` instead of `(?i)a`
-- always return the same value, since the compiled pattern is cached
+Only the library can extend `Pregex`, because the compiler can't check whether a custom regex keeps its meaning when it is combined with others. Use a raw pattern instead, which is grouped automatically:
 
 ```scala
-case object Currency extends Pregex {
-  override def regex: String = "(?:EUR|USD)"
-}
-
-val price = AnyDigit.oneOrMore + " " + Currency
+val currency = Pregex.raw("EUR|USD")
+val price = AnyDigit.oneOrMore + " " + currency
 ```
 
 ### Pattern Matching

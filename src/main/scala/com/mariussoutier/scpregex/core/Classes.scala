@@ -8,9 +8,8 @@ package com.mariussoutier.scpregex.core
  * overflows the stack on long input.
  *
  * This only works if the regex of every character class keeps its meaning inside `[...]`. For example, `.` does not,
- * because it is a literal dot there. The compiler can't check this for custom implementations, and a violation
- * would silently match the wrong text, so this trait is sealed. For your own classes, use [[AnyFrom]],
- * `Pregex.raw("[a-f]")`, or implement [[Pregex]].
+ * because it is a literal dot there. That's why this trait is sealed. For your own classes, use [[AnyFrom]] or
+ * `Pregex.raw("[a-f]")`.
  */
 sealed trait CharacterClass extends Pregex {
   def negate: CharacterClass
