@@ -42,7 +42,7 @@ val tld = AnyLetter.atLeast(2)
 val emailPattern = user + "@" + domain + "." + tld
 
 val text = "Contact us at support@example.com"
-val matches = emailPattern.getMatches(text)
+val matches = emailPattern.findAllIn(text)
 // matches: List("support@example.com")
 ```
 
@@ -82,7 +82,7 @@ val matches = emailPattern.getMatches(text)
 | **Modifiers** | `(?i:...)` | `pattern.ignoreCase` | Case-insensitive matching |
 | | `(?m:...)` | `pattern.multiline` | Multiline mode |
 | | `(?s:...)` | `pattern.dotall` | Dotall mode (single-line) |
-| | `(?u:...)` | `pattern.unicodeCase` | Unicode-aware case folding |
+| | `(?iu:...)` | `pattern.ignoreCase.unicodeCase` | Case-insensitive matching of all letters, such as `ü` |
 | | `(?x:...)` | `pattern.comments` | Comments mode |
 | | `(?U:...)` | `pattern.unicodeCharClass` | Unicode character class mode |
 | | `(?d:...)` | `pattern.unixLines` | Unix lines mode |
@@ -152,6 +152,21 @@ Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compil
 
 - `pattern.capture`: `(...)` (Capturing group)
 - `pattern.group`: `(?:...)` (Non-capturing group)
+- `Backreference(1)`: `\1` (the text of the first group)
+- `NamedBackreference("n")`: `\k<n>` (the text of the group `n`)
+
+The index of a `Backreference` counts all groups of the complete pattern, so it can refer to a different group after you combine the pattern with others. A named group doesn't have this problem:
+
+```scala
+val twice = AnyLetter.capture + Backreference(1)
+twice.matches("aa")                       // true
+(AnyDigit.capture + twice).matches("1aa") // false, because group 1 is now the digit
+
+val named = AnyLetter.capture("letter") + NamedBackreference("letter")
+(AnyDigit.capture + named).matches("1aa") // true
+```
+
+A `Backreference` to a group that doesn't exist throws an `IllegalArgumentException` when the complete pattern is used.
 
 ### Operators and DSL
 
@@ -183,6 +198,8 @@ Choice(words.map(Pregex(_))*)    // Scala 3, or Scala 2.13 with -Xsource:3
 Choice(words.map(Pregex(_)): _*) // Scala 2.13
 ```
 
+If the list is empty, the `Choice` never matches.
+
 Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
 
 An empty string changes nothing when it is concatenated, but it is a branch of its own in an alternation:
@@ -192,14 +209,14 @@ Pregex("cat") + ""  // matches "cat"
 Pregex("cat") | ""  // matches "cat" or nothing, like Choice("cat", "")
 ```
 
-With an empty branch, `getMatches` also returns empty matches: `(Pregex("cat") | "").getMatches("a cat")` returns `List("", "", "cat", "")`. If a string can be empty at runtime, for example because it comes from a configuration, check it before using it with `|`. If you want "p or nothing", `p.optional` is clearer.
+With an empty branch, `findAllIn` also returns empty matches: `(Pregex("cat") | "").findAllIn("a cat")` returns `List("", "", "cat", "")`. If a string can be empty at runtime, for example because it comes from a configuration, check it before using it with `|`. If you want "p or nothing", `p.optional` is clearer.
 
 ### Matching Methods
 
 The `Pregex` trait provides several methods for interacting with text:
 
-- `getMatches(text: String): List[String]`: Returns all matches in the text.
-- `getCaptures(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
+- `findAllIn(text: String): List[String]`: Returns all matches in the text.
+- `findCapturesIn(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
 - `split(text: String): List[String]`: Splits the text by the pattern.
 - `replace(text: String, replacement: String): String`: Replaces all matches with the literal replacement.
 - `replaceAll(text: String, replacement: String): String`: Replaces all matches. The replacement can refer to captured groups.
@@ -247,10 +264,10 @@ By default, the core constructor `Pregex(String)` acts as a literal match (quoti
 
 You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood. They only affect the pattern they are called on, so use `(a + b).ignoreCase` to cover both parts:
 
-- `pattern.ignoreCase`: case-insensitive matching (`(?i:...)`)
+- `pattern.ignoreCase`: case-insensitive matching of ASCII letters (`(?i:...)`)
 - `pattern.multiline`: multiline mode (`(?m:...)`)
 - `pattern.dotall`: dotall mode / single-line (`(?s:...)`)
-- `pattern.unicodeCase`: Unicode-aware case folding (`(?u:...)`)
+- `pattern.unicodeCase`: extends `ignoreCase` to all letters, no effect on its own (`(?u:...)`)
 - `pattern.comments`: comments mode (`(?x:...)`)
 - `pattern.unicodeCharClass`: Unicode character class mode (`(?U:...)`)
 - `pattern.unixLines`: Unix lines mode (`(?d:...)`)
@@ -258,6 +275,9 @@ You can apply modifier methods directly on any pattern to enable specific matchi
 ```scala
 // Matches "Account #", "account #", or "ACCOUNT #"
 val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
+
+Pregex("münchen").ignoreCase.matches("MÜNCHEN")             // false, because of the Ü
+Pregex("münchen").ignoreCase.unicodeCase.matches("MÜNCHEN") // true
 ```
 
 #### 2. Raw / Escape-Free Constructors
@@ -281,19 +301,11 @@ A raw pattern must be a **complete** regex. It is treated as one unit and groupe
 
 ### Custom Patterns
 
-You can implement `Pregex` yourself. The library doesn't know the structure of your regex and doesn't group it for you, so `regex` must:
-
-- be a complete regex, not a fragment
-- wrap a top-level alternation in a group: `(?:a|b)` instead of `a|b`
-- limit inline flags to a group: `(?i:a)` instead of `(?i)a`
-- always return the same value, since the compiled pattern is cached
+Only the library can extend `Pregex`, because the compiler can't check whether a custom regex keeps its meaning when it is combined with others. Use a raw pattern instead, which is grouped automatically:
 
 ```scala
-case object Currency extends Pregex {
-  override def regex: String = "(?:EUR|USD)"
-}
-
-val price = AnyDigit.oneOrMore + " " + Currency
+val currency = Pregex.raw("EUR|USD")
+val price = AnyDigit.oneOrMore + " " + currency
 ```
 
 ### Pattern Matching
@@ -317,7 +329,7 @@ val loginPattern = Capture(AnyWordChar.oneOrMore) + ":" + Capture(AnyDigit.oneOr
 
 > **Note:** When used as an extractor, the pattern must match the **entire** string (similar to Scala's built-in `Regex`).
 
-> **Note:** A group that didn't take part in the match is `null`, as with Scala's `Regex`. This happens for optional groups and in alternations. Wrap it in `Option(...)`, or use `getCaptures`, which returns options.
+> **Note:** A group that didn't take part in the match is `null`, as with Scala's `Regex`. This happens for optional groups and in alternations. Wrap it in `Option(...)`, or use `findCapturesIn`, which returns options.
 
 #### Deconstructing Patterns
 
@@ -357,7 +369,7 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 By default, the whole input has to match, even with `.multiline`. Use `isExtensible = true` to combine a pattern with others or to find it within a text. You then need to add the boundaries yourself, for example to match line by line:
 
 ```scala
-(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.getMatches(text)
+(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.findAllIn(text)
 ```
 
 Without boundaries, an extensible pattern can match a part of an invalid value, such as `192.168.1.25` in `192.168.1.256`. An extensible `HttpUrl` with a path extends to the next whitespace, so it includes punctuation after the URL, such as the dot in `see https://google.com/docs.`

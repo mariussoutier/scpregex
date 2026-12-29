@@ -13,7 +13,7 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
     val emailPattern = user + "@" + domain + "." + tld
 
     val text = "Contact us at support@example.com or info@my-domain.org"
-    emailPattern.getMatches(text) shouldBe List("support@example.com", "info@my-domain.org")
+    emailPattern.findAllIn(text) shouldBe List("support@example.com", "info@my-domain.org")
   }
 
   "IPv4 address matching" should "be possible" in {
@@ -21,7 +21,7 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
     val ipv4 = octet + "." + octet + "." + octet + "." + octet
 
     val text = "Home: 127.0.0.1, DNS: 8.8.8.8"
-    ipv4.getMatches(text) shouldBe List("127.0.0.1", "8.8.8.8")
+    ipv4.findAllIn(text) shouldBe List("127.0.0.1", "8.8.8.8")
   }
 
   "Date matching (YYYY-MM-DD)" should "work" in {
@@ -31,8 +31,8 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
     val date = Capture(year) + "-" + Capture(month) + "-" + Capture(day)
 
     val text = "Release date: 2023-10-27"
-    date.getMatches(text) shouldBe List("2023-10-27")
-    date.getCaptures(text) shouldBe List(List(Some("2023"), Some("10"), Some("27")))
+    date.findAllIn(text) shouldBe List("2023-10-27")
+    date.findCapturesIn(text) shouldBe List(List(Some("2023"), Some("10"), Some("27")))
   }
 
   "Extracting prices" should "handle optional parts" in {
@@ -41,8 +41,8 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
     val price = Capture(currency) + Capture(amount)
 
     val text = "Item A: $19.99, Item B: €5, Item C: £100.00"
-    price.getMatches(text) shouldBe List("$19.99", "€5", "£100.00")
-    price.getCaptures(text) shouldBe List(
+    price.findAllIn(text) shouldBe List("$19.99", "€5", "£100.00")
+    price.findCapturesIn(text) shouldBe List(
       List(Some("$"), Some("19.99")),
       List(Some("€"), Some("5")),
       List(Some("£"), Some("100.00"))
@@ -64,7 +64,7 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
 
   it should "find words followed by a colon" in {
     val wordBeforeColon = AnyLetter.oneOrMore.followedBy(":")
-    wordBeforeColon.getMatches("Key: Value") shouldBe List("Key")
+    wordBeforeColon.findAllIn("Key: Value") shouldBe List("Key")
   }
 
   "Splitting text" should "work with AnyWhitespace" in {

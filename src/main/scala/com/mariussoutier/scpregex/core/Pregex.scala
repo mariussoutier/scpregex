@@ -5,23 +5,12 @@ import java.util.regex.{Matcher, Pattern}
 /**
  * A regular expression that can be combined with others.
  *
- * Every `Pregex` is a complete pattern: it is valid on its own and keeps its meaning wherever it is placed.
- * If you implement this trait yourself, see [[regex]] for what that requires.
+ * Every `Pregex` is a complete pattern: it is valid on its own and keeps its meaning wherever it is placed. The compiler
+ * can't check this for other implementations, so only this library can extend the class. Use [[Pregex.raw]] for a regex
+ * that the library doesn't cover.
  */
-trait Pregex {
-  /**
-   * The underlying regex string.
-   *
-   * Combinators such as `+` and `followedBy` insert this string next to other regex parts without grouping it,
-   * because they can't know the structure of a custom implementation. Implementations must therefore:
-   *
-   *  - return a complete regex, not a fragment such as `"(a"` or `"+"`
-   *  - wrap a top-level alternation in a group: `"(?:a|b)"` instead of `"a|b"`
-   *  - limit inline flags to a group: `"(?i:a)"` instead of `"(?i)a"`
-   *  - always return the same value, since the compiled pattern is cached
-   *
-   * To use an existing regex string, prefer [[RawPregex]], which is grouped automatically.
-   */
+abstract class Pregex private[core] () {
+  /** The underlying regex string. */
   def regex: String
 
   /** The regex in a form that can safely be placed next to other regex parts. */
@@ -39,7 +28,7 @@ trait Pregex {
   /**
    * Matches this pattern or the string.
    *
-   * An empty string is a branch as well: `p | ""` matches `p` or nothing, so `getMatches` also returns empty matches.
+   * An empty string is a branch as well: `p | ""` matches `p` or nothing, so `findAllIn` also returns empty matches.
    * If that is intended, prefer [[optional]]. Otherwise, check strings that can be empty at runtime.
    */
   def |(other: String): Pregex = this | Literal(other)
@@ -69,33 +58,44 @@ trait Pregex {
   def backref(index: Int): Pregex = Concatenate(this, Backreference(index))
   def backref(name: String): Pregex = Concatenate(this, NamedBackreference(name))
 
+  /** Ignores the case of ASCII letters only. For all letters, such as `ü`, add [[unicodeCase]]. */
   def ignoreCase: Pregex = InlineFlag(this, "i")
   def multiline: Pregex = InlineFlag(this, "m")
   def dotall: Pregex = InlineFlag(this, "s")
+  /** Extends [[ignoreCase]] to all letters. It has no effect without it. */
   def unicodeCase: Pregex = InlineFlag(this, "u")
   def comments: Pregex = InlineFlag(this, "x")
   def unicodeCharClass: Pregex = InlineFlag(this, "U")
   def unixLines: Pregex = InlineFlag(this, "d")
 
   /** Converts to a Scala `Regex`. To set flags, use the modifiers, e.g. `pattern.ignoreCase.multiline.toRegex`. */
-  def toRegex: scala.util.matching.Regex = new scala.util.matching.Regex(regex)
+  def toRegex: scala.util.matching.Regex = new scala.util.matching.Regex(compiledPattern.pattern)
   /** Same as [[toRegex]]. */
   def r: scala.util.matching.Regex = toRegex
 
   def toPattern: java.util.regex.Pattern = compiledPattern
   /** Compiles with Java flags, including `LITERAL` and `CANON_EQ`, which have no modifier. */
   def toPattern(flags: Int*): java.util.regex.Pattern = {
-    Pattern.compile(regex, flags.foldLeft(0)(_ | _))
+    val compiled = Pattern.compile(regex, flags.foldLeft(0)(_ | _))
+    if (flags.contains(Pattern.LITERAL)) compiled else withValidReferences(compiled)
   }
 
-  private lazy val compiledPattern: Pattern = Pattern.compile(regex)
+  private lazy val compiledPattern: Pattern = withValidReferences(Pattern.compile(regex))
 
-  def getMatches(text: String): List[String] = {
+  /** Java accepts an index without a group: it never matches, or is read as a shorter index followed by digits. */
+  private def withValidReferences(compiled: Pattern): Pattern = {
+    val index = Backreference.highestIndex(this)
+    val groupCount = compiled.matcher("").groupCount()
+    require(index <= groupCount, s"Group $index doesn't exist, the number of groups is $groupCount: $regex")
+    compiled
+  }
+
+  def findAllIn(text: String): List[String] = {
     val matcher = compiledPattern.matcher(text)
     Iterator.continually(matcher.find()).takeWhile(identity).map(_ => matcher.group()).toList
   }
 
-  def getCaptures(text: String): List[List[Option[String]]] = {
+  def findCapturesIn(text: String): List[List[Option[String]]] = {
     val matcher = compiledPattern.matcher(text)
     Iterator.continually(matcher.find()).takeWhile(identity).map { _ =>
       (1 to matcher.groupCount()).map(i => Option(matcher.group(i))).toList
@@ -139,7 +139,7 @@ trait Pregex {
    * Extracts the captured groups if the whole text matches: `case pattern(a, b) => ...`.
    *
    * A group that didn't take part in the match is `null`, as in `scala.util.matching.Regex`. This happens for optional
-   * groups and in alternations. Wrap it in `Option(...)`, or use [[getCaptures]], which returns options.
+   * groups and in alternations. Wrap it in `Option(...)`, or use [[findCapturesIn]], which returns options.
    */
   def unapplySeq(text: String): Option[List[String]] = {
     val matcher = compiledPattern.matcher(text)
@@ -206,9 +206,10 @@ case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
   override def regex: String = left.grouped + right.grouped
 }
 
+/** Matches any one of the patterns. Without any patterns, it never matches, like an empty [[AnyFrom]]. */
 case class Choice(patterns: Pregex*) extends Pregex {
   override def regex: String = patterns match {
-    case Seq() => ""
+    case Seq() => AnyFrom("").regex
     case Seq(single) => single.regex
     case _ =>
       characterClasses match {

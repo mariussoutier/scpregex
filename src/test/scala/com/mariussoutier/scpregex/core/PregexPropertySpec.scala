@@ -5,6 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
 
+import scala.util.Try
+
 import PregexGenerators._
 
 /** Rules that must hold for all patterns and texts. A failure prints the pattern and the text that break the rule. */
@@ -33,8 +35,8 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
       withClue(s"regex: ${p.regex}\n") {
         val expected = ReferenceMatcher.findAll(p, t)
         p.findIn(t) shouldBe expected.headOption.map(_.text)
-        p.getMatches(t) shouldBe expected.map(_.text)
-        p.getCaptures(t) shouldBe expected.map(_.captures)
+        p.findAllIn(t) shouldBe expected.map(_.text)
+        p.findCapturesIn(t) shouldBe expected.map(_.captures)
       }
     }
   }
@@ -112,6 +114,13 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
       (Pregex(a).ignoreCase + b).matches(upperA + upperB) shouldBe false
       (Pregex(a) + Pregex(b).ignoreCase).matches(a + upperB) shouldBe true
       (Pregex(a) + Pregex(b).ignoreCase).matches(upperA + upperB) shouldBe false
+    }
+  }
+
+  "A backreference" should "be accepted exactly if the group exists" in {
+    forAll(smallPattern, Gen.choose(1, 12)) { (p, index) =>
+      val groupCount = p.toPattern.matcher("").groupCount()
+      Try(p.backref(index).toPattern).isSuccess shouldBe index <= groupCount
     }
   }
 

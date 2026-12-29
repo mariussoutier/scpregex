@@ -12,8 +12,8 @@ class AdditionalExamplesSpec extends AnyFlatSpec with Matchers {
     val threeDigitInt = AnyDigit.exactly(3)
     val pattern = stWord | threeDigitInt
 
-    pattern.getMatches("STreet st123 456 stop") shouldBe List("STreet", "123", "456", "stop")
-    pattern.getMatches("st123") shouldBe List("123")
+    pattern.findAllIn("STreet st123 456 stop") shouldBe List("STreet", "123", "456", "stop")
+    pattern.findAllIn("st123") shouldBe List("123")
   }
 
   "Ticket header parsing" should "extract values using Capture" in {
@@ -28,7 +28,7 @@ class AdditionalExamplesSpec extends AnyFlatSpec with Matchers {
     val ticketPattern = ticketId + separator + priority + separator + name
 
     val text = "Ticket: 1000 | Priority: High | Assigned: John Doe # escalated"
-    ticketPattern.getCaptures(text) shouldBe List(
+    ticketPattern.findCapturesIn(text) shouldBe List(
       List(Some("1000"), Some("High"), Some("John Doe"))
     )
   }
