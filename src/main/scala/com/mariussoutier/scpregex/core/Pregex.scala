@@ -244,7 +244,7 @@ case class Choice(patterns: Pregex*) extends Pregex {
     case Seq(single) => single.regex
     case _ =>
       characterClasses match {
-        case Some(classes) => classes.map(_.regex).mkString("[", "", "]")
+        case Some(classes) => Union(classes).regex
         case None => patterns.map(p => s"(?:${p.regex})").mkString("|")
       }
   }
@@ -253,7 +253,7 @@ case class Choice(patterns: Pregex*) extends Pregex {
   private def characterClasses: Option[Vector[CharacterClass]] =
     if (patterns.isEmpty) None
     else patterns.foldLeft(Option(Vector.empty[CharacterClass])) {
-      case (Some(classes), c: CharacterClass) => Some(classes :+ c)
+      case (Some(classes), c: CharacterClass) => Some(classes ++ c.members)
       case (Some(classes), c: Choice) => c.characterClasses.map(classes ++ _)
       case _ => None
     }

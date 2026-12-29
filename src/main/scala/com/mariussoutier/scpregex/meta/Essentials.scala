@@ -15,10 +15,10 @@ import com.mariussoutier.scpregex.core._
  */
 object Essentials {
   private val alphanum = AnyLetter | AnyDigit
-  private val hexDigit = AnyDigit | AnyFrom("abcdefABCDEF")
+  private val hexDigit = AnyDigit | AnyBetween('a', 'f') | AnyBetween('A', 'F')
 
   /** A number from 00 to 59. */
-  private val sixty = AnyFrom("012345") + AnyDigit
+  private val sixty = AnyBetween('0', '5') + AnyDigit
 
   /** A part of a domain name: 1 to 63 letters, digits and hyphens, without a hyphen at the start or end. */
   private val domainLabel = alphanum + ((alphanum | AnyFrom("-")).atMost(61) + alphanum).optional
@@ -32,12 +32,12 @@ object Essentials {
 
   /** A number from 1 to 65535, without leading zeros. The longest alternatives come first, as in [[IPv4]]. */
   private val portNumber = Choice(
-    Pregex("6553") + AnyFrom("012345"),
+    Pregex("6553") + AnyBetween('0', '5'),
     Pregex("655") + AnyFrom("012") + AnyDigit,
-    Pregex("65") + AnyFrom("01234") + AnyDigit.exactly(2),
-    Pregex("6") + AnyFrom("01234") + AnyDigit.exactly(3),
-    AnyFrom("12345") + AnyDigit.exactly(4),
-    AnyFrom("123456789") + AnyDigit.atMost(3)
+    Pregex("65") + AnyBetween('0', '4') + AnyDigit.exactly(2),
+    Pregex("6") + AnyBetween('0', '4') + AnyDigit.exactly(3),
+    AnyBetween('1', '5') + AnyDigit.exactly(4),
+    AnyBetween('1', '9') + AnyDigit.atMost(3)
   )
 
   /** Everything before the top-level domain. The number of labels is limited by the maximum length of a domain. */
@@ -52,10 +52,10 @@ object Essentials {
   def IPv4(isExtensible: Boolean = false): Pregex = {
     // Longer alternatives come first, otherwise an extensible pattern would stop after the first digit
     val octet = Choice(
-      Pregex("25") + AnyFrom("012345"),
-      Pregex("2") + AnyFrom("01234") + AnyDigit,
+      Pregex("25") + AnyBetween('0', '5'),
+      Pregex("2") + AnyBetween('0', '4') + AnyDigit,
       Pregex("1") + AnyDigit.exactly(2),
-      AnyFrom("123456789").optional + AnyDigit
+      AnyBetween('1', '9').optional + AnyDigit
     )
     complete(octet + (Pregex(".") + octet).exactly(3), isExtensible)
   }
@@ -107,7 +107,7 @@ object Essentials {
    * The length of the month is not checked, so `2026-02-30` matches. Use `java.time.LocalDate.parse` to validate dates.
    */
   def Date(isExtensible: Boolean = false): Pregex = {
-    val oneToNine = AnyFrom("123456789")
+    val oneToNine = AnyBetween('1', '9')
     val year = AnyDigit.exactly(4)
     val month = (Pregex("0") + oneToNine) | (Pregex("1") + AnyFrom("012"))
     val day = Choice(Pregex("0") + oneToNine, AnyFrom("12") + AnyDigit, Pregex("3") + AnyFrom("01"))
@@ -120,7 +120,7 @@ object Essentials {
    * @param includeSeconds matches HH:MM:SS if true, HH:MM if false
    */
   def Time(includeSeconds: Boolean = false, isExtensible: Boolean = false): Pregex = {
-    val hours = (AnyFrom("01") + AnyDigit) | (Pregex("2") + AnyFrom("0123"))
+    val hours = (AnyFrom("01") + AnyDigit) | (Pregex("2") + AnyBetween('0', '3'))
     val hoursAndMinutes = hours + ":" + sixty
     complete(if (includeSeconds) hoursAndMinutes + ":" + sixty else hoursAndMinutes, isExtensible)
   }

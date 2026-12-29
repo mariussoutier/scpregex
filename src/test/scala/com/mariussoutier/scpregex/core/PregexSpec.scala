@@ -181,6 +181,52 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     }
   }
 
+  it should "handle character ranges" in {
+    AnyBetween('a', 'f').regex shouldBe "[a-f]"
+    AnyBetween('a', 'f').negate.regex shouldBe "[^a-f]"
+    AnyBetween('a', 'f').negate.negate shouldBe AnyBetween('a', 'f')
+    AnyBetween('a', 'f').findAllIn("0afgF-") shouldBe List("a", "f")
+    AnyBetween('a', 'a').findAllIn("abc") shouldBe List("a")
+    AnyBetween('a', 'f').ignoreCase.findAllIn("aFg") shouldBe List("a", "F")
+    AnyBetween(' ', '-').regex shouldBe "[\\ -\\-]"
+  }
+
+  it should "reject character ranges in the wrong order" in {
+    an[IllegalArgumentException] should be thrownBy AnyBetween('f', 'a')
+    an[IllegalArgumentException] should be thrownBy AnyButBetween('f', 'a')
+  }
+
+  it should "combine character classes into a single class" in {
+    val hexDigit: CharacterClass = AnyDigit | AnyBetween('a', 'f')
+    hexDigit.regex shouldBe "[\\d[a-f]]"
+    hexDigit.negate.regex shouldBe "[^[\\d[a-f]]]"
+    hexDigit.negate.findAllIn("0afg-") shouldBe List("g", "-")
+    hexDigit.negate.negate shouldBe hexDigit
+
+    val consonant = AnyLetter.except(AnyFrom("aeiou"))
+    consonant.regex shouldBe "[\\p{Alpha}&&[^aeiou]]"
+    consonant.findAllIn("hello 1") shouldBe List("h", "l", "l")
+    consonant.negate.findAllIn("hello 1") shouldBe List("e", "o", " ", "1")
+    consonant.negate.negate shouldBe consonant
+    consonant.ignoreCase.findAllIn("AB") shouldBe List("B")
+
+    AnyWordChar.and(AnyButDigit).findAllIn("a1_-") shouldBe List("a", "_")
+    (consonant | AnyDigit).findAllIn("ab1-") shouldBe List("b", "1")
+  }
+
+  it should "only combine character classes with each other" in {
+    """AnyLetter.except(AnyDigit)""" should compile
+    """AnyLetter.except("a")""" shouldNot typeCheck
+    """AnyLetter.and(Any)""" shouldNot typeCheck
+    """(AnyLetter | "a").negate""" shouldNot typeCheck
+  }
+
+  it should "repeat combined character classes on very long input" in {
+    val text = "ab1" * 100000
+    stackSafe((AnyBetween('a', 'f') | AnyDigit).oneOrMore.matches(text)) shouldBe true
+    stackSafe(AnyWordChar.except(AnyFrom("xyz")).oneOrMore.matches(text)) shouldBe true
+  }
+
   it should "not offer negate on Any" in {
     """AnyDigit.negate""" should compile
     """Any.negate""" shouldNot typeCheck

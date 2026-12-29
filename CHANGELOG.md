@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AnyLetter`, `AnyLowercaseLetter` and `AnyUppercaseLetter` now match all Unicode letters if `unicodeCharClass` is applied to them.
 
 ### Added
+- **Character ranges**: `AnyBetween('a', 'f')` matches `[a-f]`, and `AnyButBetween('a', 'f')` matches `[^a-f]`. The first character must not come after the last one.
+- **Operations on character classes**: `and` matches characters that are in both classes, and `except` those that are only in the first one, e.g. `AnyLetter.except(AnyFrom("aeiou"))`.
 - **`split` with a limit**: `split(text, -1)` keeps empty parts at the end, which `split(text)` drops. A positive limit is the maximum number of parts.
 - **Strict compiler flags**: sbt-tpolecat enables more warnings and turns them into errors on both Scala versions.
 - **Scalafmt**: `sbt "scalafmtAll; scalafmtSbt"` formats the code. CI checks the formatting.
@@ -34,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group names, group indexes and inline flags are validated**: `capture(name)`, `backref`, `NamedCapture`, `Backreference`, `NamedBackreference` and `InlineFlag` now throw an `IllegalArgumentException` for invalid values. Previously a name such as `"a>.*)|(?<b"` changed the pattern, and `Backreference(-1)` matched the text `-1`.
 - **Numbers of repetitions are validated**: `exactly`, `atLeast`, `atMost` and `atLeastAtMost` now throw an `IllegalArgumentException` for negative numbers, or if the minimum is greater than the maximum. Previously they threw a `PatternSyntaxException`, but only when the pattern was first used.
 - **`unicodeCharClass` applies to letters**: `AnyLetter`, `AnyLowercaseLetter`, `AnyUppercaseLetter` and their negated versions now compile to `\p{Alpha}`, `\p{Lower}` and `\p{Upper}`. By default, they still only cover ASCII. Previously `AnyLetter.unicodeCharClass` didn't match `ü`, although `AnyWordChar.unicodeCharClass` did.
+- **`|` between two character classes returns a `CharacterClass`** instead of a `Pregex`, so the result can be negated: `(AnyDigit | AnyFrom("ab")).negate`. The regex stays the same.
 - **`|` adds branches to an existing `Choice`** instead of nesting it: `a | b | c` is now the same as `Choice(a, b, c)`.
 - **`Essentials.HttpUrl` only matches ports from 1 to 65535**, without leading zeros.
 - **`Essentials.Email` only matches single dots before the `@`**, and not at the start or end. Previously `..@example.com` matched.

@@ -38,10 +38,24 @@ object PregexGenerators {
 
   val literal: Gen[Pregex] = Gen.frequency(4 -> text(3), 1 -> trickyText).map(Pregex(_))
 
-  val characterClass: Gen[CharacterClass] = Gen.oneOf(
+  private val range: Gen[CharacterClass] =
+    Gen.zip(char, char).map { case (a, b) => if (a <= b) AnyBetween(a, b) else AnyBetween(b, a) }
+
+  private val simpleClass: Gen[CharacterClass] = Gen.oneOf(
     Gen.oneOf[CharacterClass](AnyDigit, AnyWordChar, AnyLetter, AnyLowercaseLetter, AnyUppercaseLetter, AnyWhitespace),
-    Gen.oneOf(text(3), trickyText).map(AnyFrom(_))
+    Gen.oneOf(text(3), trickyText).map(AnyFrom(_)),
+    range
   ).flatMap(c => Gen.oneOf(c, c.negate))
+
+  private def characterClass(depth: Int): Gen[CharacterClass] =
+    if (depth <= 0) simpleClass
+    else {
+      val inner = Gen.lzy(characterClass(depth - 1))
+      val combined = Gen.zip(inner, inner).flatMap { case (a, b) => Gen.oneOf(a | b, a.and(b), a.except(b)) }
+      Gen.frequency(2 -> simpleClass, 1 -> combined.flatMap(c => Gen.oneOf(c, c.negate)))
+    }
+
+  val characterClass: Gen[CharacterClass] = characterClass(2)
 
   private val anchor: Gen[Pregex] =
     Gen.oneOf(MatchStart, MatchEnd, InputStart, InputEnd, InputEndBeforeNewline, WordBoundary, NonWordBoundary)
