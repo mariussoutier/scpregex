@@ -14,36 +14,36 @@ sealed trait Quantifier extends Pregex {
 }
 
 case class Optional(pattern: Pregex) extends Quantifier {
-  override def regex: String = s"(?:${pattern.regex})?"
+  override def regex: String = s"${pattern.repeatable}?"
 }
 
 case class OneOrMore(pattern: Pregex) extends Quantifier {
-  override def regex: String = s"(?:${pattern.regex})+"
+  override def regex: String = s"${pattern.repeatable}+"
 }
 
 case class ZeroOrMore(pattern: Pregex) extends Quantifier {
-  override def regex: String = s"(?:${pattern.regex})*"
+  override def regex: String = s"${pattern.repeatable}*"
 }
 
 case class AtLeast(pattern: Pregex, n: Int) extends Quantifier {
   Repetitions.requireValid(n)
-  override def regex: String = s"(?:${pattern.regex}){$n,}"
+  override def regex: String = s"${pattern.repeatable}{$n,}"
 }
 
 case class AtMost(pattern: Pregex, n: Int) extends Quantifier {
   Repetitions.requireValid(n)
-  override def regex: String = s"(?:${pattern.regex}){0,$n}"
+  override def regex: String = s"${pattern.repeatable}{0,$n}"
 }
 
 case class AtLeastAtMost(pattern: Pregex, n: Int, m: Int) extends Quantifier {
   Repetitions.requireValid(n)
   require(n <= m, s"The minimum number of repetitions ($n) must not be greater than the maximum ($m)")
-  override def regex: String = s"(?:${pattern.regex}){$n,$m}"
+  override def regex: String = s"${pattern.repeatable}{$n,$m}"
 }
 
 case class Exactly(pattern: Pregex, n: Int) extends Quantifier {
   Repetitions.requireValid(n)
-  override def regex: String = s"(?:${pattern.regex}){$n}"
+  override def regex: String = s"${pattern.repeatable}{$n}"
 }
 
 case class NonGreedy(pattern: Quantifier) extends Pregex {

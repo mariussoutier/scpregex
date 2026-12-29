@@ -64,7 +64,8 @@ object PregexGenerators {
   /**
    * Some parts of a pattern have no captures, because Java sometimes reports the wrong ones for them:
    *
-   *  - Repetitions: `(?:([ab]))*b` captures `b` in `ab`, although Perl captures `a`. A [[capturingChoice]] works.
+   *  - Repetitions: `(?:([ab]),)*b,` captures `b` in `a,b,`, although Perl captures `a`. A capture that is repeated
+   *    directly works, and so does a [[capturingChoice]].
    *  - Lookaheads, atomic groups and possessive quantifiers: Java keeps their captures when it gives up on a branch.
    */
   private def pattern(depth: Int, withCaptures: Boolean): Gen[Pregex] =
@@ -74,7 +75,10 @@ object PregexGenerators {
       val withoutCaptures = Gen.lzy(pattern(depth - 1, withCaptures = false))
       val pair = Gen.zip(inner, inner)
       val quantifier = withoutCaptures.flatMap(quantified)
-      val capturingQuantifier = if (withCaptures) capturingChoice.flatMap(quantified) else quantifier
+      // Java reports no capture for `()*`, although it should be empty, so the group always contains a character
+      val repeatableCapture = Gen.oneOf(characterClass, withoutCaptures.map(_ + Any)).map(_.capture)
+      val capturingQuantifier =
+        if (withCaptures) Gen.oneOf(capturingChoice, repeatableCapture).flatMap(quantified) else quantifier
       Gen.frequency(
         2 -> leaf,
         4 -> pair.map { case (a, b) => a + b },

@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Slow search in `Essentials.Email`**: Searching a long text without an `@` with `isExtensible = true` no longer takes quadratic time. Previously 50,000 letters took about 11 seconds.
+- **Wrong text for a repeated capture**: `(AnyDigit.capture.oneOrMore + AnyDigit).getCaptures("12")` now returns `1` instead of `2`. The regex contained an extra group, `(?:(\d))+`, which Java doesn't handle correctly. It can still report the wrong text if a capture is only a part of what is repeated, as in `(AnyDigit.capture + ",").oneOrMore`.
 
 ---
 
