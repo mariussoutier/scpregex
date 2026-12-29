@@ -2,12 +2,15 @@ package com.mariussoutier.scpregex.core
 
 case class Capture(pattern: Pregex) extends Pregex {
   override def regex: String = s"(${pattern.regex})"
+  // Without another group around it: in `(?:(a))+`, Java can report the wrong repetition as captured
+  override private[core] def repeatable: String = regex
 }
 
 /** The name must start with an ASCII letter, followed by ASCII letters and digits only. */
 case class NamedCapture(pattern: Pregex, name: String) extends Pregex {
   GroupName.requireValid(name)
   override def regex: String = s"(?<$name>${pattern.regex})"
+  override private[core] def repeatable: String = regex
 }
 
 case class Group(pattern: Pregex) extends Pregex {

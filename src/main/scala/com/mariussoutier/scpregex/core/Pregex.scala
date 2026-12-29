@@ -27,6 +27,9 @@ trait Pregex {
   /** The regex in a form that can safely be placed next to other regex parts. */
   private[core] def grouped: String = regex
 
+  /** The regex in a form that can be followed by a quantifier. */
+  private[core] def repeatable: String = s"(?:$regex)"
+
   def +(other: Pregex): Pregex = (this, other) match {
     case (Literal(a), Literal(b)) => Literal(a + b)
     case _ => Concatenate(this, other)

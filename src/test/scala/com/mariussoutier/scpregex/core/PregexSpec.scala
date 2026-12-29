@@ -417,6 +417,15 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     atomic.getMatches("abcc") shouldBe List()
   }
 
+  it should "capture the last repetition if a group is repeated directly" in {
+    // The quantifier first takes all digits, and then has to give one back
+    (AnyDigit.capture.oneOrMore + AnyDigit).getCaptures("12") shouldBe List(List(Some("1")))
+    (AnyDigit.capture("n").zeroOrMore + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.atMost(3) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.atLeast(1) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.atLeastAtMost(1, 3) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
+  }
+
   it should "handle findIn" in {
     val pre = AnyDigit.oneOrMore
     pre.findIn("abc 123 def") shouldBe Some("123")
