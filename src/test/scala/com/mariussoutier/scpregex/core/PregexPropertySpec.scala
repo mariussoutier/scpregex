@@ -26,6 +26,14 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
     }
   }
 
+  it should "be found in the same texts as with the reference matcher" in {
+    forAll(patternAndText, minSuccessful(20000)) { case (p, t) =>
+      withClue(s"regex: ${p.regex}\n") {
+        p.findIn(t).isDefined shouldBe ReferenceMatcher.finds(p, t)
+      }
+    }
+  }
+
   "The generated texts" should "contain enough matches and mismatches to be meaningful" in {
     val results = Gen.listOfN(2000, patternAndText).sample.toList.flatten
       .map { case (p, t) => ReferenceMatcher.matches(p, t) }
