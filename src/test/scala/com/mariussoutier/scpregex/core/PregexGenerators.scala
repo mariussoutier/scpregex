@@ -59,27 +59,45 @@ object PregexGenerators {
   /** Java requires a maximum length for lookbehinds, so their assertions have no unlimited quantifiers. */
   private val lookbehind: Gen[Pregex] = Gen.oneOf(leaf, Gen.zip(leaf, leaf).map { case (a, b) => a | b })
 
-  def pattern(depth: Int): Gen[Pregex] =
+  def pattern(depth: Int): Gen[Pregex] = pattern(depth, withCaptures = true)
+
+  /**
+   * Some parts of a pattern have no captures, because Java sometimes reports the wrong ones for them:
+   *
+   *  - Repetitions: `(?:([ab]))*b` captures `b` in `ab`, although Perl captures `a`. A [[capturingChoice]] works.
+   *  - Lookaheads, atomic groups and possessive quantifiers: Java keeps their captures when it gives up on a branch.
+   */
+  private def pattern(depth: Int, withCaptures: Boolean): Gen[Pregex] =
     if (depth <= 0) leaf
     else {
-      val inner = Gen.lzy(pattern(depth - 1))
+      val inner = Gen.lzy(pattern(depth - 1, withCaptures))
+      val withoutCaptures = Gen.lzy(pattern(depth - 1, withCaptures = false))
       val pair = Gen.zip(inner, inner)
+      val quantifier = withoutCaptures.flatMap(quantified)
+      val capturingQuantifier = if (withCaptures) capturingChoice.flatMap(quantified) else quantifier
       Gen.frequency(
         2 -> leaf,
         4 -> pair.map { case (a, b) => a + b },
         3 -> pair.map { case (a, b) => a | b },
-        3 -> inner.flatMap(quantified),
-        1 -> inner.flatMap(quantified).map(_.nonGreedy),
-        1 -> pair.map { case (a, b) => a.followedBy(b) },
-        1 -> pair.map { case (a, b) => a.notFollowedBy(b) },
+        3 -> quantifier,
+        1 -> capturingQuantifier,
+        1 -> Gen.oneOf(quantifier, capturingQuantifier).map(_.nonGreedy),
+        1 -> quantifier.map(_.possessive),
+        1 -> withoutCaptures.map(_.atomic),
+        1 -> Gen.zip(inner, withoutCaptures).map { case (a, b) => a.followedBy(b) },
+        1 -> Gen.zip(inner, withoutCaptures).map { case (a, b) => a.notFollowedBy(b) },
         1 -> Gen.zip(inner, lookbehind).map { case (a, b) => a.precededBy(b) },
         1 -> Gen.zip(inner, lookbehind).map { case (a, b) => a.notPrecededBy(b) },
         1 -> anchoredLineBreak,
         3 -> inner.flatMap(flagged),
-        1 -> inner.map(_.capture),
+        2 -> (if (withCaptures) inner.map(_.capture) else inner),
         1 -> inner.map(_.group)
       )
     }
+
+  /** Java handles the groups in a repeated alternation correctly. */
+  private def capturingChoice: Gen[Pregex] =
+    Gen.zip(literal, characterClass).map { case (a, b) => a.capture | b.capture }
 
   val pattern: Gen[Pregex] = Gen.choose(0, 3).flatMap(pattern(_))
 
@@ -96,39 +114,20 @@ object PregexGenerators {
     p.dotall.multiline
   )
 
-  private def quantified(p: Pregex): Gen[Quantifier] = {
-    val body = repeatable(p)
+  private def quantified(p: Pregex): Gen[Quantifier] =
     for {
       n <- Gen.choose(0, 2)
       m <- Gen.choose(n, 3)
       quantifier <- Gen.oneOf(
-        body.optional,
-        body.oneOrMore,
-        body.zeroOrMore,
-        body.exactly(n),
-        body.atLeast(n),
-        body.atMost(m),
-        body.atLeastAtMost(n, m)
+        p.optional,
+        p.oneOrMore,
+        p.zeroOrMore,
+        p.exactly(n),
+        p.atLeast(n),
+        p.atMost(m),
+        p.atLeastAtMost(n, m)
       )
     } yield quantifier
-  }
-
-  /**
-   * Makes sure that a pattern with an assertion can't match an empty text when it is repeated.
-   *
-   * Java skips the remaining repetitions after an empty one, so `(?:(?<!a)b??){2}` doesn't match `b`, although it
-   * should. This is a limitation of `java.util.regex`, not of the generated regex: Perl finds the match.
-   */
-  private def repeatable(p: Pregex): Pregex = if (hasAssertion(p)) p + Any else p
-
-  /** Whether the pattern contains anything that depends on the text around it. */
-  private def hasAssertion(p: Pregex): Boolean = p match {
-    case MatchStart | MatchEnd | InputStart | InputEnd | InputEndBeforeNewline | WordBoundary | NonWordBoundary => true
-    case FollowedBy(_, _) | NotFollowedBy(_, _) | PrecededBy(_, _) | NotPrecededBy(_, _) => true
-    case Choice(patterns @ _*) => patterns.exists(hasAssertion)
-    case product: Product => product.productIterator.collect { case child: Pregex => child }.exists(hasAssertion)
-    case _ => false
-  }
 
   /** A text built by following the pattern. Usually matches, but not always, because assertions are ignored. */
   def textFor(pattern: Pregex): Gen[String] = pattern match {
@@ -153,7 +152,10 @@ object PregexGenerators {
     case InlineFlag(p, _) => textFor(p).flatMap(t => Gen.oneOf(t, t.toUpperCase, t.toLowerCase))
     case MatchStart | MatchEnd | InputStart | InputEnd | InputEndBeforeNewline | WordBoundary | NonWordBoundary =>
       Gen.const("")
+    case Possessive(p) => textFor(p)
+    case AtomicGroup(p) => textFor(p)
     case Capture(p) => textFor(p)
+    case NamedCapture(p, _) => textFor(p)
     case Group(p) => textFor(p)
     case _ => char.map(_.toString)
   }
@@ -161,10 +163,38 @@ object PregexGenerators {
   private def repeated(p: Pregex, min: Int, max: Int): Gen[String] =
     Gen.choose(min, max).flatMap(Gen.listOfN(_, textFor(p))).map(_.mkString)
 
+  /**
+   * A group, something in between, and a reference to the group, with a generator for texts that are likely to match.
+   *
+   * This is only used at the top, because the index of a group depends on everything before it, and a name can only be
+   * used once.
+   */
+  private val patternWithBackreference: Gen[(Pregex, Gen[String])] = for {
+    first <- pattern(1)
+    second <- pattern(1)
+    index <- Gen.choose(1, 2)
+    simple <- leaf
+    p <- Gen.oneOf(
+      (first.capture + second).backref(1),
+      (first.capture("name") + second).backref("name"),
+      (second.capture + first.capture("name")).backref("name").backref(index),
+      (first.capture + second).backref(1).ignoreCase,
+      (first.capture | second).backref(1),
+      ((simple.capture | Any.capture) + Any.optional).oneOrMore.backref(index)
+    )
+  } yield {
+    val matching = for {
+      x <- textFor(first)
+      y <- textFor(second)
+      t <- Gen.oneOf(x + y + x, x + x, y + x + x + y, y + x + x + x, x + y + x.toUpperCase)
+    } yield t.take(8)
+    p -> matching
+  }
+
   /** A pattern with a text that matches, nearly matches or is unrelated. Texts are short to avoid backtracking. */
   val patternAndText: Gen[(Pregex, String)] = for {
-    p <- pattern
-    matching = textFor(p).map(_.take(12))
+    (p, fullText) <- Gen.frequency(4 -> pattern.map(p => p -> textFor(p)), 1 -> patternWithBackreference)
+    matching = fullText.map(_.take(12))
     t <- Gen.frequency(
       4 -> matching,
       2 -> Gen.zip(matching, char).map { case (t, c) => t + c },

@@ -18,18 +18,23 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
   /** All ways to split the text in two. */
   private def splits(text: String): Seq[(String, String)] = (0 to text.length).map(text.splitAt)
 
-  "Any pattern" should "match the same texts as the reference matcher" in {
+  "Any pattern" should "match the same texts as the reference matcher, with the same captures" in {
     forAll(patternAndText, minSuccessful(20000)) { case (p, t) =>
       withClue(s"regex: ${p.regex}\n") {
-        p.matches(t) shouldBe ReferenceMatcher.matches(p, t)
+        val expected = ReferenceMatcher.matchWhole(p, t)
+        p.matches(t) shouldBe expected.isDefined
+        p.unapplySeq(t).map(_.map(Option(_))) shouldBe expected.map(_.captures)
       }
     }
   }
 
-  it should "be found in the same texts as with the reference matcher" in {
+  it should "find the same matches as the reference matcher, with the same captures" in {
     forAll(patternAndText, minSuccessful(20000)) { case (p, t) =>
       withClue(s"regex: ${p.regex}\n") {
-        p.findIn(t).isDefined shouldBe ReferenceMatcher.finds(p, t)
+        val expected = ReferenceMatcher.findAll(p, t)
+        p.findIn(t) shouldBe expected.headOption.map(_.text)
+        p.getMatches(t) shouldBe expected.map(_.text)
+        p.getCaptures(t) shouldBe expected.map(_.captures)
       }
     }
   }
