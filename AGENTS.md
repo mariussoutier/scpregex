@@ -3,3 +3,8 @@
 * **Avoid** using `var` or mutable data structures
 * don't use getters
 * Add all new features to CHANGELOG.md
+* Every new combinator needs a property test. Add it to `PregexGenerators` and `ReferenceMatcher` if possible
+* Every bug fix starts with a test that fails without the fix
+* Don't weaken or delete a test to make it pass. Say so if a test itself is wrong
+* Run `sbt +test` before finishing. Run `sbt stryker` too after changing the main code, and add tests for new surviving mutants, unless they only affect error messages or don't change what the regex matches
+* Compiler warnings are errors. Fix the cause instead of suppressing them
