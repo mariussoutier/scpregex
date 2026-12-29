@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Upgrading to 3.0
 - Replace `Pregex.Either(...)` with `Choice(...)`.
 - Invalid group names, group indexes, inline flags and numbers of repetitions now throw an `IllegalArgumentException` when the pattern is created. This matters if they come from user input.
+- Using a pattern with a `Backreference` to a group that doesn't exist now throws an `IllegalArgumentException`.
 - An empty `Choice()` no longer matches anything. This matters if you build it from a list that can be empty.
 - `Essentials.Email` no longer matches addresses with more than 64 characters before the `@`.
 
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scalafix**: `sbt "scalafixAll --check"` rejects `var`, `null`, `return`, `while`, casts, mutable collections, getters, skipped tests, suppressed warnings, unfinished code and public members without an explicit type. It also runs in CI.
 
 ### Changed
+- **`Backreference` must refer to an existing group**: Otherwise, using the pattern throws an `IllegalArgumentException`. Previously `Backreference(2)` never matched if there was only one group, and `Backreference(11)` matched group 1 followed by the text `1`.
 - **An empty `Choice()` never matches**, like `AnyFrom("")`. Previously it matched the empty text, so `Pregex("id=") + Choice(words.map(Pregex(_))*)` matched `id=` everywhere if there were no words.
 - **`Essentials.Email` limits the part before the `@` to 64 characters**, as defined in RFC 5321. With `isExtensible = true`, only the last 64 characters of a longer one are matched.
 - **Group names, group indexes and inline flags are validated**: `capture(name)`, `backref`, `NamedCapture`, `Backreference`, `NamedBackreference` and `InlineFlag` now throw an `IllegalArgumentException` for invalid values. Previously a name such as `"a>.*)|(?<b"` changed the pattern, and `Backreference(-1)` matched the text `-1`.

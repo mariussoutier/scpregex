@@ -80,17 +80,26 @@ trait Pregex {
   def unixLines: Pregex = InlineFlag(this, "d")
 
   /** Converts to a Scala `Regex`. To set flags, use the modifiers, e.g. `pattern.ignoreCase.multiline.toRegex`. */
-  def toRegex: scala.util.matching.Regex = new scala.util.matching.Regex(regex)
+  def toRegex: scala.util.matching.Regex = new scala.util.matching.Regex(compiledPattern.pattern)
   /** Same as [[toRegex]]. */
   def r: scala.util.matching.Regex = toRegex
 
   def toPattern: java.util.regex.Pattern = compiledPattern
   /** Compiles with Java flags, including `LITERAL` and `CANON_EQ`, which have no modifier. */
   def toPattern(flags: Int*): java.util.regex.Pattern = {
-    Pattern.compile(regex, flags.foldLeft(0)(_ | _))
+    val compiled = Pattern.compile(regex, flags.foldLeft(0)(_ | _))
+    if (flags.contains(Pattern.LITERAL)) compiled else withValidReferences(compiled)
   }
 
-  private lazy val compiledPattern: Pattern = Pattern.compile(regex)
+  private lazy val compiledPattern: Pattern = withValidReferences(Pattern.compile(regex))
+
+  /** Java accepts an index without a group: it never matches, or is read as a shorter index followed by digits. */
+  private def withValidReferences(compiled: Pattern): Pattern = {
+    val index = Backreference.highestIndex(this)
+    val groupCount = compiled.matcher("").groupCount()
+    require(index <= groupCount, s"Group $index doesn't exist, the number of groups is $groupCount: $regex")
+    compiled
+  }
 
   def getMatches(text: String): List[String] = {
     val matcher = compiledPattern.matcher(text)

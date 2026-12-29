@@ -152,6 +152,21 @@ Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compil
 
 - `pattern.capture`: `(...)` (Capturing group)
 - `pattern.group`: `(?:...)` (Non-capturing group)
+- `Backreference(1)`: `\1` (the text of the first group)
+- `NamedBackreference("n")`: `\k<n>` (the text of the group `n`)
+
+The index of a `Backreference` counts all groups of the complete pattern, so it can refer to a different group after you combine the pattern with others. A named group doesn't have this problem:
+
+```scala
+val twice = AnyLetter.capture + Backreference(1)
+twice.matches("aa")                       // true
+(AnyDigit.capture + twice).matches("1aa") // false, because group 1 is now the digit
+
+val named = AnyLetter.capture("letter") + NamedBackreference("letter")
+(AnyDigit.capture + named).matches("1aa") // true
+```
+
+A `Backreference` to a group that doesn't exist throws an `IllegalArgumentException` when the complete pattern is used.
 
 ### Operators and DSL
 

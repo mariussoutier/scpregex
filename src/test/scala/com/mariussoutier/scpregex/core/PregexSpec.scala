@@ -4,6 +4,8 @@ import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import java.util.regex.Pattern
+
 import Pregex._
 
 class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
@@ -430,6 +432,35 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     (AnyDigit.capture.atMost(3) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
     (AnyDigit.capture.atLeast(1) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
     (AnyDigit.capture.atLeastAtMost(1, 3) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
+  }
+
+  it should "reject references to groups that don't exist" in {
+    val oneGroup = Pregex("a").capture
+    (oneGroup + Backreference(1)).matches("aa") shouldBe true
+    List(2, 11).foreach { index =>
+      val invalid = (oneGroup + Backreference(index)).optional
+      an[IllegalArgumentException] should be thrownBy invalid.matches("aa1")
+      an[IllegalArgumentException] should be thrownBy invalid.toRegex
+      an[IllegalArgumentException] should be thrownBy invalid.toPattern
+      an[IllegalArgumentException] should be thrownBy invalid.toPattern(Pattern.DOTALL)
+    }
+    an[IllegalArgumentException] should be thrownBy Choice("a", Backreference(1)).matches("a")
+  }
+
+  it should "accept references to all groups, including those in raw patterns" in {
+    val elevenGroups = List.fill(10)(AnyDigit.capture).foldLeft(Pregex(""))(_ + _) + AnyLetter.capture
+    (elevenGroups + Backreference(11)).matches("0123456789aa") shouldBe true
+    (elevenGroups + Backreference(11)).matches("0123456789a01") shouldBe false
+    (Pregex.raw("(a)(b)") + Backreference(2)).matches("abb") shouldBe true
+
+    val twice = AnyLetter.capture + Backreference(1)
+    (AnyDigit.capture + twice).matches("1aa") shouldBe false
+    val named = AnyLetter.capture("letter") + NamedBackreference("letter")
+    (AnyDigit.capture + named).matches("1aa") shouldBe true
+  }
+
+  it should "not check references if the whole pattern is literal text" in {
+    Backreference(1).toPattern(Pattern.LITERAL).matcher("\\1").matches() shouldBe true
   }
 
   it should "handle findIn" in {
