@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invalid group names, group indexes, inline flags and numbers of repetitions now throw an `IllegalArgumentException` when the pattern is created. This matters if they come from user input.
 - `Essentials.Email` no longer matches addresses with more than 64 characters before the `@`.
 
+### Added
+- **Strict compiler flags**: sbt-tpolecat enables more warnings and turns them into errors on both Scala versions.
+
 ### Changed
 - **`Essentials.Email` limits the part before the `@` to 64 characters**, as defined in RFC 5321. With `isExtensible = true`, only the last 64 characters of a longer one are matched.
 - **Group names, group indexes and inline flags are validated**: `capture(name)`, `backref`, `NamedCapture`, `Backreference`, `NamedBackreference` and `InlineFlag` now throw an `IllegalArgumentException` for invalid values. Previously a name such as `"a>.*)|(?<b"` changed the pattern, and `Backreference(-1)` matched the text `-1`.

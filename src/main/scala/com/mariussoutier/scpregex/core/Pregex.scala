@@ -232,8 +232,6 @@ object Pregex {
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
 
-  import scala.language.implicitConversions
-
   /**
    * Converts string literals, so that `Choice("a", "b")` works.
    *

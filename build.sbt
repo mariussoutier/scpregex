@@ -10,6 +10,9 @@ lazy val root = (project in file("."))
     scalaVersion := scala3,
     // Lets Scala 2.13 accept Scala 3 syntax such as `patterns*` and `String & Singleton`
     scalacOptions ++= (if (scalaVersion.value.startsWith("2.")) Seq("-Xsource:3") else Nil),
+    // sbt-tpolecat enables strict warnings and turns them into errors. ScalaTest assertions return a value, which this
+    // warning would report for all but the last one in a test.
+    Test / tpolecatExcludeOptions += org.typelevel.scalacoptions.ScalacOptions.warnNonUnitStatement,
     libraryDependencies ++= Seq(
       "org.scalatest" %% "scalatest" % "3.2.20" % Test,
       "org.scalatestplus" %% "scalacheck-1-19" % "3.2.20.0" % Test
