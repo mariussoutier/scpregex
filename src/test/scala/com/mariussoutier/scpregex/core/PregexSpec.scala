@@ -568,6 +568,22 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     }
   }
 
+  it should "reject invalid numbers of repetitions" in {
+    an[IllegalArgumentException] should be thrownBy AnyDigit.exactly(-1)
+    an[IllegalArgumentException] should be thrownBy AnyDigit.atLeast(-1)
+    an[IllegalArgumentException] should be thrownBy AnyDigit.atMost(-1)
+    an[IllegalArgumentException] should be thrownBy AnyDigit.atLeastAtMost(-1, 1)
+    an[IllegalArgumentException] should be thrownBy AnyDigit.atLeastAtMost(3, 1)
+  }
+
+  it should "accept zero and equal numbers of repetitions" in {
+    val onlyEmpty = List(AnyDigit.exactly(0), AnyDigit.atMost(0), AnyDigit.atLeastAtMost(0, 0))
+    onlyEmpty.filterNot(_.matches("")) shouldBe empty
+    onlyEmpty.filter(_.matches("1")) shouldBe empty
+    AnyDigit.atLeast(0).matches("") shouldBe true
+    AnyDigit.atLeastAtMost(2, 2).matches("12") shouldBe true
+  }
+
   it should "reject invalid group names" in {
     val invalid = List("", "1a", "a b", "a_b", "\u00fc", "a\n", "a>.*)|(?<b")
     invalid.foreach { name =>

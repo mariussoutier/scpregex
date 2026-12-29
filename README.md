@@ -123,6 +123,8 @@ You can apply quantifiers to any `Pregex` instance:
 - `pattern.atMost(n)`: `{0,n}`
 - `pattern.atLeastAtMost(n, m)`: `{n,m}`
 
+Negative numbers, and a minimum greater than the maximum, throw an `IllegalArgumentException`.
+
 > **Note:** Java repeats some patterns recursively, so they can throw a `StackOverflowError` on inputs of several thousand characters. This affects a repeated pattern that contains an alternation, such as `(Pregex("ab") | AnyDigit).oneOrMore`, or a part of variable length, such as `(AnyLetter.oneOrMore + ",").oneOrMore`.
 >
 > - Limit the input length if it is untrusted. `Try` and `NonFatal` don't catch a `StackOverflowError`.
@@ -315,6 +317,8 @@ val loginPattern = Capture(AnyWordChar.oneOrMore) + ":" + Capture(AnyDigit.oneOr
 
 > **Note:** When used as an extractor, the pattern must match the **entire** string (similar to Scala's built-in `Regex`).
 
+> **Note:** A group that didn't take part in the match is `null`, as with Scala's `Regex`. This happens for optional groups and in alternations. Wrap it in `Option(...)`, or use `getCaptures`, which returns options.
+
 #### Deconstructing Patterns
 
 You can also pattern match on a `Pregex` instance itself to retrieve its underlying regex string:
@@ -362,7 +366,7 @@ Without boundaries, an extensible pattern can match a part of an invalid value, 
 
 If you are an AI agent using this library, please keep the following in mind to avoid common pitfalls:
 
-1. **Avoid Symbol Shadowing:** Some symbols like `Choice` (formerly `Either`) are designed to avoid conflicts with `scala.util.Either`. Prefer using `Choice` or the `|` operator for alternation.
+1. **Avoid Symbol Shadowing:** `Choice` has this name to avoid conflicts with `scala.util.Either`. Prefer using `Choice` or the `|` operator for alternation.
    - Example: `com.mariussoutier.scpregex.core.Choice("a", "b")`
 2. **Required Imports:** Always include both core imports to enable the DSL:
    ```scala

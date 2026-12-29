@@ -132,6 +132,12 @@ trait Pregex {
     if (matcher.find()) Some(matcher.group()) else None
   }
 
+  /**
+   * Extracts the captured groups if the whole text matches: `case pattern(a, b) => ...`.
+   *
+   * A group that didn't take part in the match is `null`, as in `scala.util.matching.Regex`. This happens for optional
+   * groups and in alternations. Wrap it in `Option(...)`, or use [[getCaptures]], which returns options.
+   */
   def unapplySeq(text: String): Option[List[String]] = {
     val matcher = compiledPattern.matcher(text)
     if (matcher.matches()) {
@@ -225,9 +231,6 @@ object Pregex {
   def raw(pattern: String): Pregex = RawPregex(pattern)
 
   def unapply(p: Pregex): Option[String] = Some(p.regex)
-
-  @deprecated("Use Choice instead to avoid conflicts with scala.util.Either", "1.1.0")
-  def Either(patterns: Pregex*): Choice = Choice(patterns*)
 
   import scala.language.implicitConversions
 
