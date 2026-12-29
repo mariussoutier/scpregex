@@ -15,7 +15,7 @@ class PatternMatchingSpec extends AnyFlatSpec with Matchers {
 
   it should "support unapplySeq for string extraction" in {
     val loginPattern = Capture(AnyWordChar.oneOrMore) + ":" + Capture(AnyDigit.oneOrMore)
-    
+
     "marius:1234" match {
       case loginPattern(user, pass) =>
         user shouldBe "marius"
@@ -26,7 +26,7 @@ class PatternMatchingSpec extends AnyFlatSpec with Matchers {
 
   it should "handle optional groups in pattern matching" in {
     val pattern = Capture(AnyLetter.oneOrMore) + Optional(Pregex(":") + Capture(AnyDigit.oneOrMore))
-    
+
     "marius:1234" match {
       case pattern(user, pass) =>
         user shouldBe "marius"

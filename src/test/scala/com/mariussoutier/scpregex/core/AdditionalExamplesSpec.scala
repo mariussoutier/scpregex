@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 class AdditionalExamplesSpec extends AnyFlatSpec with Matchers {
 
   "Word starting with ST or 3-digit integer" should "be matched" in {
-    // pattern that will match either any word that starts with “ST” or “st”, 
+    // pattern that will match either any word that starts with “ST” or “st”,
     // or any three-digit integer
     val stWord = (Pregex("ST") | "st") + AnyLetter.oneOrMore
     val threeDigitInt = AnyDigit.exactly(3)
@@ -22,7 +22,7 @@ class AdditionalExamplesSpec extends AnyFlatSpec with Matchers {
     val ticketId = Pregex("Ticket:") + whitespace + AnyDigit.oneOrMore.capture
     val priority = Pregex("Priority:") + whitespace + AnyLetter.oneOrMore.capture
     val name = Pregex("Assigned:") + whitespace + (AnyLetter.oneOrMore + " " + AnyLetter.oneOrMore).capture
-    
+
     val pipe = Pregex("|")
     val separator = whitespace + pipe + whitespace
     val ticketPattern = ticketId + separator + priority + separator + name

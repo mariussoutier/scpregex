@@ -3,6 +3,7 @@ package com.mariussoutier.scpregex.core
 import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
 import Pregex._
 
 class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
@@ -52,7 +53,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "handle choice" in {
     val pre = Pregex("apple") | "orange"
     pre.getMatches("apple banana orange") shouldBe List("apple", "orange")
-    
+
     val explicit = Choice("apple", "orange")
     explicit.getMatches("apple banana orange") shouldBe List("apple", "orange")
   }
@@ -143,10 +144,22 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "match the same characters when character classes are merged" in {
     val classes = List(
-      AnyDigit, AnyButDigit, AnyWordChar, AnyButWordChar, AnyLetter, AnyButLetter,
-      AnyLowercaseLetter, AnyButLowercaseLetter, AnyUppercaseLetter, AnyButUppercaseLetter,
-      AnyWhitespace, AnyButWhitespace, AnyFrom(""), AnyButFrom(""),
-      AnyFrom("a1&&^-] #"), AnyButFrom("a1&&^-] #")
+      AnyDigit,
+      AnyButDigit,
+      AnyWordChar,
+      AnyButWordChar,
+      AnyLetter,
+      AnyButLetter,
+      AnyLowercaseLetter,
+      AnyButLowercaseLetter,
+      AnyUppercaseLetter,
+      AnyButUppercaseLetter,
+      AnyWhitespace,
+      AnyButWhitespace,
+      AnyFrom(""),
+      AnyButFrom(""),
+      AnyFrom("a1&&^-] #"),
+      AnyButFrom("a1&&^-] #")
     )
     val text = (0 to 0x17f).map(_.toChar).mkString
     val modifiers = List[Pregex => Pregex](identity, _.ignoreCase, _.comments)
@@ -271,8 +284,13 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "support nonGreedy and possessive on every quantifier" in {
     val quantifiers = List(
-      AnyDigit.optional, AnyDigit.oneOrMore, AnyDigit.zeroOrMore, AnyDigit.exactly(2),
-      AnyDigit.atLeast(2), AnyDigit.atMost(2), AnyDigit.atLeastAtMost(1, 2)
+      AnyDigit.optional,
+      AnyDigit.oneOrMore,
+      AnyDigit.zeroOrMore,
+      AnyDigit.exactly(2),
+      AnyDigit.atLeast(2),
+      AnyDigit.atMost(2),
+      AnyDigit.atLeastAtMost(1, 2)
     )
     quantifiers.foreach { q =>
       q.nonGreedy.regex shouldBe s"${q.regex}?"
@@ -408,7 +426,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "handle complex patterns (URL example)" in {
     import com.mariussoutier.scpregex.meta.Essentials
     val pre = Essentials.HttpUrl(captureDomain = true, isExtensible = true)
-    
+
     val text = "Find me at https://www.google.com or http://wikipedia.org"
     pre.getMatches(text) shouldBe List("https://www.google.com", "http://wikipedia.org")
     pre.getCaptures(text) shouldBe List(List(Some("google")), List(Some("wikipedia")))
@@ -500,7 +518,6 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     unixLinesPat.matches("abc") shouldBe true
   }
 
-
   it should "allow raw regular expression strings using escape-free constructors (RawPregex, Pregex.raw)" in {
     val rawPat = RawPregex("(?i)account") + AnyWhitespace.zeroOrMore + "#"
     rawPat.regex shouldBe "(?:(?i)account)(?:\\s)*\\Q#\\E"
@@ -553,8 +570,13 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
       ("ignoreCase", RawPregex("a"), _.ignoreCase, List(Pattern.CASE_INSENSITIVE), "A"),
       ("multiline", RawPregex("^b"), _.multiline, List(Pattern.MULTILINE), "a\nb"),
       ("dotall", RawPregex("a.b"), _.dotall, List(Pattern.DOTALL), "a\nb"),
-      ("unicodeCase", RawPregex("\u00fc"), _.ignoreCase.unicodeCase,
-        List(Pattern.CASE_INSENSITIVE, Pattern.UNICODE_CASE), "\u00dc"),
+      (
+        "unicodeCase",
+        RawPregex("\u00fc"),
+        _.ignoreCase.unicodeCase,
+        List(Pattern.CASE_INSENSITIVE, Pattern.UNICODE_CASE),
+        "\u00dc"
+      ),
       ("comments", RawPregex("a b # comment"), _.comments, List(Pattern.COMMENTS), "ab"),
       ("unicodeCharClass", RawPregex("\\w"), _.unicodeCharClass, List(Pattern.UNICODE_CHARACTER_CLASS), "\u00e1"),
       ("unixLines", RawPregex("a.b"), _.unixLines, List(Pattern.UNIX_LINES), "a\rb")

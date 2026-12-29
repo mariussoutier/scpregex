@@ -15,24 +15,24 @@ class WordleSpec extends AnyFlatSpec with Matchers {
    * @return List of matching words.
    */
   def solveWordle(
-    green: Map[Int, Char],
-    yellow: Map[Int, List[Char]],
-    gray: List[Char],
-    dictionary: List[String]
+      green: Map[Int, Char],
+      yellow: Map[Int, List[Char]],
+      gray: List[Char],
+      dictionary: List[String]
   ): List[String] = {
-    
+
     // 1. Ensure all yellow letters are present somewhere in the word.
     // We collect all unique yellow letters.
     val yellowLetters = yellow.values.flatten.toSet
-    
-    // For each yellow letter, add a lookahead assertion: 
+
+    // For each yellow letter, add a lookahead assertion:
     // "somewhere in the next 5 uppercase letters, this letter exists"
     // example uses (?=[A-Z]{,4}LETTER)
     val wordle: Pregex = yellowLetters.toList.sorted.foldLeft(Pregex("")) { (acc, letter) =>
       val lookahead = (AnyUppercaseLetter.atMost(4) + letter.toString).group
       acc.followedBy(lookahead)
     }
-    
+
     // 2. Build the 5-letter pattern
     val mainPattern: Pregex = (1 to 5).foldLeft(Pregex("")) { (acc, i) =>
       if (green.contains(i)) {
@@ -43,10 +43,10 @@ class WordleSpec extends AnyFlatSpec with Matchers {
         acc + AnyButFrom(excludedAtThisPos.mkString)
       }
     }
-    
+
     val finalPattern = wordle + mainPattern
-    
-    // Match against the dictionary. 
+
+    // Match against the dictionary.
     // Since dictionary is a list of words, we can just use pattern.matches(word)
     dictionary.filter(word => finalPattern.matches(word.toUpperCase))
   }
@@ -56,17 +56,24 @@ class WordleSpec extends AnyFlatSpec with Matchers {
     // Green: {4: 'T'}
     // Yellow: {1: ['A', 'R'], 3: ['P']}
     // Gray: ['L', 'I', 'S', 'E', 'N', 'O', 'U', 'C', 'H']
-    
+
     val green = Map(4 -> 'T')
     val yellow = Map(1 -> List('A', 'R'), 3 -> List('P'))
     val gray = List('L', 'I', 'S', 'E', 'N', 'O', 'U', 'C', 'H')
-    
+
     val dictionary = List(
-      "ADAPT", "ABORT", "ADOPT", "PARTY", "CHART", "STARE", "LIGHT", "TREAT"
+      "ADAPT",
+      "ABORT",
+      "ADOPT",
+      "PARTY",
+      "CHART",
+      "STARE",
+      "LIGHT",
+      "TREAT"
     )
-    
+
     val results = solveWordle(green, yellow, gray, dictionary)
-    
+
     // Let's trace:
     // Yellow letters: A, R, P
     // Lookaheads: (?=[A-Z]{0,4}A), (?=[A-Z]{0,4}P), (?=[A-Z]{0,4}R)
@@ -75,12 +82,12 @@ class WordleSpec extends AnyFlatSpec with Matchers {
     // Pos 3: Not green. Exclude {L,I,S,E,N,O,U,C,H, T, P} -> [A-DF-GK-MP-QSV-Z]
     // Pos 4: Green 'T'
     // Pos 5: Not green. Exclude {L,I,S,E,N,O,U,C,H, T} -> [A-DF-GK-MP-QSV-Z]
-    
+
     // Candidates:
     // ADAPT: Pos 1 'A' is excluded.
     // ABORT: Has A, R. Missing P.
     // ADOPT: Has A, P. Missing R.
-    // PARTY: Pos 4 is 'T'. Has A, R, P. 
+    // PARTY: Pos 4 is 'T'. Has A, R, P.
     //   Pos 1 'P' (not in excluded {L,I,S,E,N,O,U,C,H, T, A, R}) - OK
     //   Pos 2 'A' (not in excluded {L,I,S,E,N,O,U,C,H, T}) - OK
     //   Pos 3 'R' (not in excluded {L,I,S,E,N,O,U,C,H, T, P}) - OK
@@ -89,7 +96,7 @@ class WordleSpec extends AnyFlatSpec with Matchers {
     //   All yellow letters A, R, P are present.
     // CHART: Missing P.
     // STARE: Missing P, Pos 4 not T.
-    
+
     results shouldBe List("PARTY")
   }
 }

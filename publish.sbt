@@ -49,7 +49,16 @@ releaseCheck := Def.uncached({
   releaseCheckSources.value
   require(centralCredentials.exists, s"$centralCredentials is missing")
   // Fails instead of asking for the passphrase, so a locked key is noticed before the tests run
-  val sign = Process(Seq("gpg", "--batch", "--pinentry-mode", "error", "--output", "-", "--detach-sign", (baseDirectory.value / "build.sbt").getPath))
+  val sign = Process(Seq(
+    "gpg",
+    "--batch",
+    "--pinentry-mode",
+    "error",
+    "--output",
+    "-",
+    "--detach-sign",
+    (baseDirectory.value / "build.sbt").getPath
+  ))
   require(sign.!(ProcessLogger(_ => ())) == 0, "The GPG key is locked, see step 2 in publish.sbt")
 })
 
@@ -84,4 +93,7 @@ releaseTag := Def.uncached({
   git("push", "origin", "main", s"v$v")
 })
 
-addCommandAlias("releaseUpload", "releaseCheck; +testFull; releaseCleanStaging; +publishSigned; releaseCheckStaging; sonaUpload")
+addCommandAlias(
+  "releaseUpload",
+  "releaseCheck; +testFull; releaseCleanStaging; +publishSigned; releaseCheckStaging; sonaUpload"
+)
