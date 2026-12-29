@@ -37,7 +37,7 @@ class PatternMatchingSpec extends AnyFlatSpec with Matchers {
     "marius" match {
       case pattern(user, pass) =>
         user shouldBe "marius"
-        pass shouldBe null // Standard behavior for non-matching group in unapplySeq returning List[String]
+        pass shouldBe null // scalafix:ok DisableSyntax.null; groups that did not take part in the match are null
       case _ => fail("Should have matched without pass")
     }
   }

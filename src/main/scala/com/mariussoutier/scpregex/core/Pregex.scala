@@ -204,10 +204,10 @@ case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
 }
 
 case class Choice(patterns: Pregex*) extends Pregex {
-  override def regex: String = {
-    if (patterns.isEmpty) ""
-    else if (patterns.size == 1) patterns.head.regex
-    else characterClasses match {
+  override def regex: String = patterns match {
+    case Seq() => ""
+    case Seq(single) => single.regex
+    case _ => characterClasses match {
       case Some(classes) => classes.map(_.regex).mkString("[", "", "]")
       case None => patterns.map(p => s"(?:${p.regex})").mkString("|")
     }

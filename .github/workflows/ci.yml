@@ -20,6 +20,15 @@ jobs:
           java-version: 21
           cache: sbt
       - uses: sbt/setup-sbt@v1
+      - name: Check that Scalafix exceptions name a rule and a reason
+        run: |
+          invalid=$(git grep -nE 'scalafix:' -- '*.scala' | grep -vE '// scalafix:ok [A-Za-z]+(\.[A-Za-z]+)?; .+' || true)
+          if [ -n "$invalid" ]; then
+            echo "Use '// scalafix:ok Rule.id; reason' instead of:"
+            echo "$invalid"
+            exit 1
+          fi
+      - run: sbt "scalafixAll --check"
       - run: sbt +test
 
   mutation-test:

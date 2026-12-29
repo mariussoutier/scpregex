@@ -8,11 +8,18 @@ lazy val root = (project in file("."))
     version := "2.1.0",
     crossScalaVersions := Seq(scala213, scala3),
     scalaVersion := scala3,
-    // Lets Scala 2.13 accept Scala 3 syntax such as `patterns*` and `String & Singleton`
-    scalacOptions ++= (if (scalaVersion.value.startsWith("2.")) Seq("-Xsource:3") else Nil),
+    scalacOptions += {
+      // Lets Scala 2.13 accept Scala 3 syntax such as `patterns*` and `String & Singleton`
+      if (scalaVersion.value.startsWith("2.")) "-Xsource:3"
+      // Rejects `f(1, 2)` if `f` expects a tuple. Scala 2.13 already does this with the flags of sbt-tpolecat.
+      else "-language:noAutoTupling"
+    },
     // sbt-tpolecat enables strict warnings and turns them into errors. ScalaTest assertions return a value, which this
     // warning would report for all but the last one in a test.
     Test / tpolecatExcludeOptions += org.typelevel.scalacoptions.ScalacOptions.warnNonUnitStatement,
+    // Some Scalafix rules need information from the compiler
+    semanticdbEnabled := true,
+    semanticdbVersion := scalafixSemanticdb.revision,
     libraryDependencies ++= Seq(
       "org.scalatest" %% "scalatest" % "3.2.20" % Test,
       "org.scalatestplus" %% "scalacheck-1-19" % "3.2.20.0" % Test
