@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Strict compiler flags**: sbt-tpolecat enables more warnings and turns them into errors on both Scala versions.
-- **Scalafix**: `sbt "scalafixAll --check"` rejects `var`, `null`, `return`, `while`, casts, mutable collections and getters. It also runs in CI.
+- **Scalafix**: `sbt "scalafixAll --check"` rejects `var`, `null`, `return`, `while`, casts, mutable collections, getters and public members without an explicit type. It also runs in CI.
 
 ### Changed
 - **`Essentials.Email` limits the part before the `@` to 64 characters**, as defined in RFC 5321. With `isExtensible = true`, only the last 64 characters of a longer one are matched.
