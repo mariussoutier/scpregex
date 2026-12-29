@@ -512,6 +512,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     (Pregex("a") + Any + "b").matches("a\nb") shouldBe false
 
     // 2. unicodeCase (?u)
+    Pregex("ü").ignoreCase.matches("Ü") shouldBe false
+    Pregex("a").unicodeCase.matches("A") shouldBe false
     val unicodeCasePat = Pregex("ü").ignoreCase.unicodeCase
     unicodeCasePat.regex shouldBe "(?iu:\\Qü\\E)"
     unicodeCasePat.matches("Ü") shouldBe true

@@ -82,7 +82,7 @@ val matches = emailPattern.getMatches(text)
 | **Modifiers** | `(?i:...)` | `pattern.ignoreCase` | Case-insensitive matching |
 | | `(?m:...)` | `pattern.multiline` | Multiline mode |
 | | `(?s:...)` | `pattern.dotall` | Dotall mode (single-line) |
-| | `(?u:...)` | `pattern.unicodeCase` | Unicode-aware case folding |
+| | `(?iu:...)` | `pattern.ignoreCase.unicodeCase` | Case-insensitive matching of all letters, such as `ü` |
 | | `(?x:...)` | `pattern.comments` | Comments mode |
 | | `(?U:...)` | `pattern.unicodeCharClass` | Unicode character class mode |
 | | `(?d:...)` | `pattern.unixLines` | Unix lines mode |
@@ -249,10 +249,10 @@ By default, the core constructor `Pregex(String)` acts as a literal match (quoti
 
 You can apply modifier methods directly on any pattern to enable specific matching rules. Modifiers automatically chain and combine under the hood. They only affect the pattern they are called on, so use `(a + b).ignoreCase` to cover both parts:
 
-- `pattern.ignoreCase`: case-insensitive matching (`(?i:...)`)
+- `pattern.ignoreCase`: case-insensitive matching of ASCII letters (`(?i:...)`)
 - `pattern.multiline`: multiline mode (`(?m:...)`)
 - `pattern.dotall`: dotall mode / single-line (`(?s:...)`)
-- `pattern.unicodeCase`: Unicode-aware case folding (`(?u:...)`)
+- `pattern.unicodeCase`: extends `ignoreCase` to all letters, no effect on its own (`(?u:...)`)
 - `pattern.comments`: comments mode (`(?x:...)`)
 - `pattern.unicodeCharClass`: Unicode character class mode (`(?U:...)`)
 - `pattern.unixLines`: Unix lines mode (`(?d:...)`)
@@ -260,6 +260,9 @@ You can apply modifier methods directly on any pattern to enable specific matchi
 ```scala
 // Matches "Account #", "account #", or "ACCOUNT #"
 val pattern = Pregex("account").ignoreCase + AnyWhitespace.zeroOrMore + "#"
+
+Pregex("münchen").ignoreCase.matches("MÜNCHEN")             // false, because of the Ü
+Pregex("münchen").ignoreCase.unicodeCase.matches("MÜNCHEN") // true
 ```
 
 #### 2. Raw / Escape-Free Constructors

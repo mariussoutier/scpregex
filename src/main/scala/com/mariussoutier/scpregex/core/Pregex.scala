@@ -69,9 +69,11 @@ trait Pregex {
   def backref(index: Int): Pregex = Concatenate(this, Backreference(index))
   def backref(name: String): Pregex = Concatenate(this, NamedBackreference(name))
 
+  /** Ignores the case of ASCII letters only. For all letters, such as `ü`, add [[unicodeCase]]. */
   def ignoreCase: Pregex = InlineFlag(this, "i")
   def multiline: Pregex = InlineFlag(this, "m")
   def dotall: Pregex = InlineFlag(this, "s")
+  /** Extends [[ignoreCase]] to all letters. It has no effect without it. */
   def unicodeCase: Pregex = InlineFlag(this, "u")
   def comments: Pregex = InlineFlag(this, "x")
   def unicodeCharClass: Pregex = InlineFlag(this, "U")
