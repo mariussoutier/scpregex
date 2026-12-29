@@ -147,6 +147,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "never match an empty choice" in {
     Choice().matches("") shouldBe false
     Choice(AnyDigit, Choice()).matches("") shouldBe false
+    Choice(Choice(), Choice()).matches("") shouldBe false
     (Pregex("id=") + Choice()).findAllIn("id=foo") shouldBe List()
   }
 
