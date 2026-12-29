@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Strict compiler flags**: sbt-tpolecat enables more warnings and turns them into errors on both Scala versions.
+- **Scalafmt**: `sbt "scalafmtAll; scalafmtSbt"` formats the code. CI checks the formatting.
 - **Scalafix**: `sbt "scalafixAll --check"` rejects `var`, `null`, `return`, `while`, casts, mutable collections, getters, skipped tests, suppressed warnings, unfinished code and public members without an explicit type. It also runs in CI.
 
 ### Changed
