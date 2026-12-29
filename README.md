@@ -42,7 +42,7 @@ val tld = AnyLetter.atLeast(2)
 val emailPattern = user + "@" + domain + "." + tld
 
 val text = "Contact us at support@example.com"
-val matches = emailPattern.getMatches(text)
+val matches = emailPattern.findAllIn(text)
 // matches: List("support@example.com")
 ```
 
@@ -209,14 +209,14 @@ Pregex("cat") + ""  // matches "cat"
 Pregex("cat") | ""  // matches "cat" or nothing, like Choice("cat", "")
 ```
 
-With an empty branch, `getMatches` also returns empty matches: `(Pregex("cat") | "").getMatches("a cat")` returns `List("", "", "cat", "")`. If a string can be empty at runtime, for example because it comes from a configuration, check it before using it with `|`. If you want "p or nothing", `p.optional` is clearer.
+With an empty branch, `findAllIn` also returns empty matches: `(Pregex("cat") | "").findAllIn("a cat")` returns `List("", "", "cat", "")`. If a string can be empty at runtime, for example because it comes from a configuration, check it before using it with `|`. If you want "p or nothing", `p.optional` is clearer.
 
 ### Matching Methods
 
 The `Pregex` trait provides several methods for interacting with text:
 
-- `getMatches(text: String): List[String]`: Returns all matches in the text.
-- `getCaptures(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
+- `findAllIn(text: String): List[String]`: Returns all matches in the text.
+- `findCapturesIn(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
 - `split(text: String): List[String]`: Splits the text by the pattern.
 - `replace(text: String, replacement: String): String`: Replaces all matches with the literal replacement.
 - `replaceAll(text: String, replacement: String): String`: Replaces all matches. The replacement can refer to captured groups.
@@ -329,7 +329,7 @@ val loginPattern = Capture(AnyWordChar.oneOrMore) + ":" + Capture(AnyDigit.oneOr
 
 > **Note:** When used as an extractor, the pattern must match the **entire** string (similar to Scala's built-in `Regex`).
 
-> **Note:** A group that didn't take part in the match is `null`, as with Scala's `Regex`. This happens for optional groups and in alternations. Wrap it in `Option(...)`, or use `getCaptures`, which returns options.
+> **Note:** A group that didn't take part in the match is `null`, as with Scala's `Regex`. This happens for optional groups and in alternations. Wrap it in `Option(...)`, or use `findCapturesIn`, which returns options.
 
 #### Deconstructing Patterns
 
@@ -369,7 +369,7 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 By default, the whole input has to match, even with `.multiline`. Use `isExtensible = true` to combine a pattern with others or to find it within a text. You then need to add the boundaries yourself, for example to match line by line:
 
 ```scala
-(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.getMatches(text)
+(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.findAllIn(text)
 ```
 
 Without boundaries, an extensible pattern can match a part of an invalid value, such as `192.168.1.25` in `192.168.1.256`. An extensible `HttpUrl` with a path extends to the next whitespace, so it includes punctuation after the URL, such as the dot in `see https://google.com/docs.`

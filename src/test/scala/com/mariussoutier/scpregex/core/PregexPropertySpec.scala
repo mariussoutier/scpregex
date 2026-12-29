@@ -35,8 +35,8 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
       withClue(s"regex: ${p.regex}\n") {
         val expected = ReferenceMatcher.findAll(p, t)
         p.findIn(t) shouldBe expected.headOption.map(_.text)
-        p.getMatches(t) shouldBe expected.map(_.text)
-        p.getCaptures(t) shouldBe expected.map(_.captures)
+        p.findAllIn(t) shouldBe expected.map(_.text)
+        p.findCapturesIn(t) shouldBe expected.map(_.captures)
       }
     }
   }

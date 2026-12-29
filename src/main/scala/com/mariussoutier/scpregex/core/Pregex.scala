@@ -28,7 +28,7 @@ abstract class Pregex private[core] () {
   /**
    * Matches this pattern or the string.
    *
-   * An empty string is a branch as well: `p | ""` matches `p` or nothing, so `getMatches` also returns empty matches.
+   * An empty string is a branch as well: `p | ""` matches `p` or nothing, so `findAllIn` also returns empty matches.
    * If that is intended, prefer [[optional]]. Otherwise, check strings that can be empty at runtime.
    */
   def |(other: String): Pregex = this | Literal(other)
@@ -90,12 +90,12 @@ abstract class Pregex private[core] () {
     compiled
   }
 
-  def getMatches(text: String): List[String] = {
+  def findAllIn(text: String): List[String] = {
     val matcher = compiledPattern.matcher(text)
     Iterator.continually(matcher.find()).takeWhile(identity).map(_ => matcher.group()).toList
   }
 
-  def getCaptures(text: String): List[List[Option[String]]] = {
+  def findCapturesIn(text: String): List[List[Option[String]]] = {
     val matcher = compiledPattern.matcher(text)
     Iterator.continually(matcher.find()).takeWhile(identity).map { _ =>
       (1 to matcher.groupCount()).map(i => Option(matcher.group(i))).toList
@@ -139,7 +139,7 @@ abstract class Pregex private[core] () {
    * Extracts the captured groups if the whole text matches: `case pattern(a, b) => ...`.
    *
    * A group that didn't take part in the match is `null`, as in `scala.util.matching.Regex`. This happens for optional
-   * groups and in alternations. Wrap it in `Option(...)`, or use [[getCaptures]], which returns options.
+   * groups and in alternations. Wrap it in `Option(...)`, or use [[findCapturesIn]], which returns options.
    */
   def unapplySeq(text: String): Option[List[String]] = {
     val matcher = compiledPattern.matcher(text)

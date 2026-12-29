@@ -32,10 +32,10 @@ class IntroductionUsageExampleSpec extends AnyFlatSpec with Matchers {
 
     val pattern = url | ipWithPort
 
-    val matches = pattern.getMatches(text)
+    val matches = pattern.findAllIn(text)
     matches shouldBe List("https://www.google.com", "127.0.0.1:8080")
 
-    val captures = pattern.getCaptures(text)
+    val captures = pattern.findCapturesIn(text)
     // First match is a URL, it has domainName captured.
     // Second match is an IP, it doesn't have the domainName capture group (it will be None/null in regex)
     captures shouldBe List(

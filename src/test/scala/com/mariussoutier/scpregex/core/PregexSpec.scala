@@ -13,12 +13,12 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   "Pregex" should "handle literals" in {
     val pre = Pregex("hello")
     pre.regex shouldBe "\\Qhello\\E"
-    pre.getMatches("hello world hello") shouldBe List("hello", "hello")
+    pre.findAllIn("hello world hello") shouldBe List("hello", "hello")
   }
 
   it should "handle concatenation" in {
     val pre = Pregex("hello") + " " + Pregex("world")
-    pre.getMatches("hello world") shouldBe List("hello world")
+    pre.findAllIn("hello world") shouldBe List("hello world")
   }
 
   it should "not accept String + Pregex as a Pregex" in {
@@ -32,8 +32,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   }
 
   it should "not offer Pregex methods on String + Pregex" in {
-    """(Pregex(":") + AnyDigit).getMatches(":1")""" should compile
-    """(":" + AnyDigit).getMatches(":1")""" shouldNot typeCheck
+    """(Pregex(":") + AnyDigit).findAllIn(":1")""" should compile
+    """(":" + AnyDigit).findAllIn(":1")""" shouldNot typeCheck
   }
 
   it should "not accept an interpolated string as a Pregex" in {
@@ -44,20 +44,20 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "convert string literals" in {
     val literal: Pregex = "a"
     literal shouldBe Literal("a")
-    ("a" | AnyDigit).getMatches("a1b") shouldBe List("a", "1")
+    ("a" | AnyDigit).findAllIn("a1b") shouldBe List("a", "1")
   }
 
   it should "accept computed strings when wrapped explicitly" in {
     val separator: String = List("-", "-").mkString
-    Choice(Pregex(separator), "+").getMatches("a--b+c") shouldBe List("--", "+")
+    Choice(Pregex(separator), "+").findAllIn("a--b+c") shouldBe List("--", "+")
   }
 
   it should "handle choice" in {
     val pre = Pregex("apple") | "orange"
-    pre.getMatches("apple banana orange") shouldBe List("apple", "orange")
+    pre.findAllIn("apple banana orange") shouldBe List("apple", "orange")
 
     val explicit = Choice("apple", "orange")
-    explicit.getMatches("apple banana orange") shouldBe List("apple", "orange")
+    explicit.findAllIn("apple banana orange") shouldBe List("apple", "orange")
   }
 
   it should "keep an empty branch in a choice" in {
@@ -72,7 +72,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     patterns.filterNot(_.matches("cat")) shouldBe empty
     patterns.filterNot(_.matches("")) shouldBe empty
     patterns.filter(_.matches("dog")) shouldBe empty
-    patterns.map(_.getMatches("a cat")).distinct shouldBe List(List("", "", "cat", ""))
+    patterns.map(_.findAllIn("a cat")).distinct shouldBe List(List("", "", "cat", ""))
   }
 
   it should "make a part optional with an empty branch" in {
@@ -140,14 +140,14 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "not merge a choice with other patterns" in {
     (AnyDigit | "a").regex shouldBe "(?:\\d)|(?:\\Qa\\E)"
-    (AnyDigit | Any).getMatches("1a.") shouldBe List("1", "a", ".")
-    Choice(AnyDigit, Choice()).getMatches("1a") shouldBe List("1")
+    (AnyDigit | Any).findAllIn("1a.") shouldBe List("1", "a", ".")
+    Choice(AnyDigit, Choice()).findAllIn("1a") shouldBe List("1")
   }
 
   it should "never match an empty choice" in {
     Choice().matches("") shouldBe false
     Choice(AnyDigit, Choice()).matches("") shouldBe false
-    (Pregex("id=") + Choice()).getMatches("id=foo") shouldBe List()
+    (Pregex("id=") + Choice()).findAllIn("id=foo") shouldBe List()
   }
 
   it should "match the same characters when character classes are merged" in {
@@ -175,7 +175,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     for (a <- classes; b <- classes; modify <- modifiers) {
       val alternation = RawPregex(s"(?:${a.regex})|(?:${b.regex})")
       withClue(s"$a | $b: ") {
-        modify(a | b).getMatches(text) shouldBe modify(alternation).getMatches(text)
+        modify(a | b).findAllIn(text) shouldBe modify(alternation).findAllIn(text)
       }
     }
   }
@@ -205,8 +205,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     val word = AnyWordChar
     word.regex shouldBe "\\w"
     word.negate.regex shouldBe "\\W"
-    word.getMatches("a1_ !") shouldBe List("a", "1", "_")
-    AnyButWordChar.getMatches("a1_ !") shouldBe List(" ", "!")
+    word.findAllIn("a1_ !") shouldBe List("a", "1", "_")
+    AnyButWordChar.findAllIn("a1_ !") shouldBe List(" ", "!")
 
     val whitespace = AnyWhitespace
     whitespace.regex shouldBe "\\s"
@@ -220,37 +220,37 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     any.regex shouldBe "."
 
     val combined = AnyDigit + AnyLetter
-    combined.getMatches("1a 2b c3") shouldBe List("1a", "2b")
+    combined.findAllIn("1a 2b c3") shouldBe List("1a", "2b")
   }
 
   it should "treat && in AnyFrom as literal characters" in {
     val pre = AnyFrom("a&&b")
-    pre.getMatches("a&bc") shouldBe List("a", "&", "b")
-    AnyFrom("&&").getMatches("a&b") shouldBe List("&")
+    pre.findAllIn("a&bc") shouldBe List("a", "&", "b")
+    AnyFrom("&&").findAllIn("a&b") shouldBe List("&")
   }
 
   it should "treat && in AnyButFrom as literal characters" in {
     val pre = AnyButFrom("a&&b")
-    pre.getMatches("a&bc") shouldBe List("c")
-    AnyButFrom("&&").getMatches("a&b") shouldBe List("a", "b")
+    pre.findAllIn("a&bc") shouldBe List("c")
+    AnyButFrom("&&").findAllIn("a&b") shouldBe List("a", "b")
   }
 
   it should "support every printable ASCII character and whitespace in character sets, also in comments mode" in {
     val chars = (' ' to '~').mkString + "\t\n\r\f"
     val each = chars.map(_.toString).toList
-    AnyFrom(chars).getMatches(chars) shouldBe each
-    AnyButFrom(chars).getMatches(chars) shouldBe List()
-    AnyFrom(chars).comments.getMatches(chars) shouldBe each
-    AnyButFrom(chars).comments.getMatches(chars) shouldBe List()
+    AnyFrom(chars).findAllIn(chars) shouldBe each
+    AnyButFrom(chars).findAllIn(chars) shouldBe List()
+    AnyFrom(chars).comments.findAllIn(chars) shouldBe each
+    AnyButFrom(chars).comments.findAllIn(chars) shouldBe List()
   }
 
   it should "match nothing with an empty AnyFrom" in {
-    AnyFrom("").getMatches("a\n") shouldBe List()
+    AnyFrom("").findAllIn("a\n") shouldBe List()
     AnyFrom("").matches("") shouldBe false
   }
 
   it should "match any character with an empty AnyButFrom" in {
-    AnyButFrom("").getMatches("a\n") shouldBe List("a", "\n")
+    AnyButFrom("").findAllIn("a\n") shouldBe List("a", "\n")
     AnyButFrom("").matches("") shouldBe false
   }
 
@@ -264,10 +264,10 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     AnyDigit.atLeastAtMost(2, 5).regex shouldBe "(?:\\d){2,5}"
 
     "a".zeroOrMore.nonGreedy.regex shouldBe "(?:\\Qa\\E)*?"
-    (Literal("a") + Any.zeroOrMore.nonGreedy + "b").getMatches("axbxb") shouldBe List("axb")
+    (Literal("a") + Any.zeroOrMore.nonGreedy + "b").findAllIn("axbxb") shouldBe List("axb")
 
     "a".zeroOrMore.possessive.regex shouldBe "(?:\\Qa\\E)*+"
-    (Literal("a") + Any.zeroOrMore.possessive + "c").getMatches("abc") shouldBe List()
+    (Literal("a") + Any.zeroOrMore.possessive + "c").findAllIn("abc") shouldBe List()
   }
 
   it should "only allow nonGreedy and possessive on quantifiers" in {
@@ -309,87 +309,87 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   }
 
   it should "handle assertions" in {
-    "a".followedBy("b").getMatches("ab ac") shouldBe List("a")
-    "a".notFollowedBy("b").getMatches("ab ac") shouldBe List("a")
-    "a".precededBy("b").getMatches("ba ca") shouldBe List("a")
-    "a".notPrecededBy("b").getMatches("ba ca") shouldBe List("a")
+    "a".followedBy("b").findAllIn("ab ac") shouldBe List("a")
+    "a".notFollowedBy("b").findAllIn("ab ac") shouldBe List("a")
+    "a".precededBy("b").findAllIn("ba ca") shouldBe List("a")
+    "a".notPrecededBy("b").findAllIn("ba ca") shouldBe List("a")
 
-    (MatchStart + "hello").getMatches("hello world") shouldBe List("hello")
-    (MatchStart + "hello").getMatches(" world hello") shouldBe List()
+    (MatchStart + "hello").findAllIn("hello world") shouldBe List("hello")
+    (MatchStart + "hello").findAllIn(" world hello") shouldBe List()
 
     val preEnd = Literal("world") + MatchEnd
     preEnd.regex shouldBe "\\Qworld\\E$"
-    preEnd.getMatches("hello world") shouldBe List("world")
-    (Literal("world") + MatchEnd).getMatches("hello world ") shouldBe List()
+    preEnd.findAllIn("hello world") shouldBe List("world")
+    (Literal("world") + MatchEnd).findAllIn("hello world ") shouldBe List()
 
-    (WordBoundary + "word" + WordBoundary).getMatches("a word here") shouldBe List("word")
-    (WordBoundary + "word" + WordBoundary).getMatches("awordhere") shouldBe List()
+    (WordBoundary + "word" + WordBoundary).findAllIn("a word here") shouldBe List("word")
+    (WordBoundary + "word" + WordBoundary).findAllIn("awordhere") shouldBe List()
 
-    (WordBoundary + "a" + NonWordBoundary).getMatches("ab") shouldBe List("a")
-    (WordBoundary + "a" + NonWordBoundary).getMatches("a ") shouldBe List()
+    (WordBoundary + "a" + NonWordBoundary).findAllIn("ab") shouldBe List("a")
+    (WordBoundary + "a" + NonWordBoundary).findAllIn("a ") shouldBe List()
 
-    (InputStart + "a").getMatches("a\na") shouldBe List("a")
-    (InputStart + "a").getMatches("\na") shouldBe List()
+    (InputStart + "a").findAllIn("a\na") shouldBe List("a")
+    (InputStart + "a").findAllIn("\na") shouldBe List()
 
-    (Literal("a") + InputEnd).getMatches("a") shouldBe List("a")
-    (Literal("a") + InputEnd).getMatches("a\n") shouldBe List()
+    (Literal("a") + InputEnd).findAllIn("a") shouldBe List("a")
+    (Literal("a") + InputEnd).findAllIn("a\n") shouldBe List()
 
-    (Literal("a") + InputEndBeforeNewline).getMatches("a\n") shouldBe List("a")
-    (Literal("a") + InputEndBeforeNewline).getMatches("a") shouldBe List("a")
-    (Literal("a") + InputEndBeforeNewline).getMatches("ab") shouldBe List()
-    (Literal("a") + InputEndBeforeNewline).getMatches("a\nb") shouldBe List()
+    (Literal("a") + InputEndBeforeNewline).findAllIn("a\n") shouldBe List("a")
+    (Literal("a") + InputEndBeforeNewline).findAllIn("a") shouldBe List("a")
+    (Literal("a") + InputEndBeforeNewline).findAllIn("ab") shouldBe List()
+    (Literal("a") + InputEndBeforeNewline).findAllIn("a\nb") shouldBe List()
   }
 
   it should "apply followedBy to every branch of a choice" in {
     val pre = (Pregex("a") | "b").followedBy("x")
-    pre.getMatches("ax bx") shouldBe List("a", "b")
-    pre.getMatches("a! b!") shouldBe List()
+    pre.findAllIn("ax bx") shouldBe List("a", "b")
+    pre.findAllIn("a! b!") shouldBe List()
   }
 
   it should "apply notFollowedBy to every branch of a choice" in {
     val pre = (Pregex("a") | "b").notFollowedBy("x")
-    pre.getMatches("a! b!") shouldBe List("a", "b")
-    pre.getMatches("ax bx") shouldBe List()
+    pre.findAllIn("a! b!") shouldBe List("a", "b")
+    pre.findAllIn("ax bx") shouldBe List()
   }
 
   it should "apply precededBy to every branch of a choice" in {
     val pre = (Pregex("a") | "b").precededBy("x")
-    pre.getMatches("xa xb") shouldBe List("a", "b")
-    pre.getMatches("!a !b") shouldBe List()
+    pre.findAllIn("xa xb") shouldBe List("a", "b")
+    pre.findAllIn("!a !b") shouldBe List()
   }
 
   it should "apply notPrecededBy to every branch of a choice" in {
     val pre = (Pregex("a") | "b").notPrecededBy("x")
-    pre.getMatches("!a !b") shouldBe List("a", "b")
-    pre.getMatches("xa xb") shouldBe List()
+    pre.findAllIn("!a !b") shouldBe List("a", "b")
+    pre.findAllIn("xa xb") shouldBe List()
   }
 
   it should "keep a raw alternation together when followed by another pattern" in {
     val pre = RawPregex("a|b") + "c"
-    pre.getMatches("ac bc") shouldBe List("ac", "bc")
-    pre.getMatches("a! b!") shouldBe List()
+    pre.findAllIn("ac bc") shouldBe List("ac", "bc")
+    pre.findAllIn("a! b!") shouldBe List()
   }
 
   it should "keep a raw alternation together when preceded by another pattern" in {
     val pre = Pregex("c") + RawPregex("a|b")
-    pre.getMatches("ca cb") shouldBe List("ca", "cb")
-    pre.getMatches("!a !b") shouldBe List()
+    pre.findAllIn("ca cb") shouldBe List("ca", "cb")
+    pre.findAllIn("!a !b") shouldBe List()
   }
 
   it should "keep a raw alternation together between two patterns" in {
     val pre = Pregex("<") + RawPregex("a|b") + ">"
-    pre.getMatches("<a> <b>") shouldBe List("<a>", "<b>")
-    pre.getMatches("<a! !b>") shouldBe List()
+    pre.findAllIn("<a> <b>") shouldBe List("<a>", "<b>")
+    pre.findAllIn("<a! !b>") shouldBe List()
   }
 
   it should "apply lookarounds to every branch of a raw alternation" in {
     val followed = RawPregex("a|b").followedBy("x")
-    followed.getMatches("ax bx") shouldBe List("a", "b")
-    followed.getMatches("a! b!") shouldBe List()
+    followed.findAllIn("ax bx") shouldBe List("a", "b")
+    followed.findAllIn("a! b!") shouldBe List()
 
     val preceded = RawPregex("a|b").precededBy("x")
-    preceded.getMatches("xa xb") shouldBe List("a", "b")
-    preceded.getMatches("!a !b") shouldBe List()
+    preceded.findAllIn("xa xb") shouldBe List("a", "b")
+    preceded.findAllIn("!a !b") shouldBe List()
   }
 
   it should "limit inline flags in a raw pattern to that pattern" in {
@@ -400,38 +400,38 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "handle groups and captures" in {
     val pre = Capture(AnyDigit.oneOrMore) + " " + Capture(AnyLetter.oneOrMore)
-    val captures = pre.getCaptures("123 abc")
+    val captures = pre.findCapturesIn("123 abc")
     captures shouldBe List(List(Some("123"), Some("abc")))
 
     val named = AnyDigit.oneOrMore.capture("num") + " " + AnyLetter.oneOrMore.capture("str")
-    named.getCaptures("123 abc") shouldBe List(List(Some("123"), Some("abc")))
+    named.findCapturesIn("123 abc") shouldBe List(List(Some("123"), Some("abc")))
     named.regex shouldBe "(?<num>(?:\\d)+)\\Q \\E(?<str>(?:[a-zA-Z])+)"
 
     val backrefIdx = AnyDigit.capture + " " + Backreference(1)
-    backrefIdx.getMatches("1 1") shouldBe List("1 1")
-    backrefIdx.getMatches("1 2") shouldBe List()
+    backrefIdx.findAllIn("1 1") shouldBe List("1 1")
+    backrefIdx.findAllIn("1 2") shouldBe List()
 
     val backrefName = AnyDigit.capture("d") + " " + NamedBackreference("d")
-    backrefName.getMatches("1 1") shouldBe List("1 1")
+    backrefName.findAllIn("1 1") shouldBe List("1 1")
 
     val nested = Capture(Capture(AnyDigit.oneOrMore) + " " + Capture(AnyLetter.oneOrMore))
-    val nestedCaptures = nested.getCaptures("123 abc")
+    val nestedCaptures = nested.findCapturesIn("123 abc")
     nestedCaptures shouldBe List(List(Some("123 abc"), Some("123"), Some("abc")))
 
     val nonCapture = Group(AnyDigit.oneOrMore) + " " + AnyLetter.oneOrMore
-    nonCapture.getCaptures("123 abc") shouldBe List(List())
+    nonCapture.findCapturesIn("123 abc") shouldBe List(List())
 
     val atomic = (AnyWordChar.oneOrMore.atomic + "c")
-    atomic.getMatches("abcc") shouldBe List()
+    atomic.findAllIn("abcc") shouldBe List()
   }
 
   it should "capture the last repetition if a group is repeated directly" in {
     // The quantifier first takes all digits, and then has to give one back
-    (AnyDigit.capture.oneOrMore + AnyDigit).getCaptures("12") shouldBe List(List(Some("1")))
-    (AnyDigit.capture("n").zeroOrMore + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
-    (AnyDigit.capture.atMost(3) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
-    (AnyDigit.capture.atLeast(1) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
-    (AnyDigit.capture.atLeastAtMost(1, 3) + AnyDigit).getCaptures("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.oneOrMore + AnyDigit).findCapturesIn("12") shouldBe List(List(Some("1")))
+    (AnyDigit.capture("n").zeroOrMore + AnyDigit).findCapturesIn("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.atMost(3) + AnyDigit).findCapturesIn("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.atLeast(1) + AnyDigit).findCapturesIn("123") shouldBe List(List(Some("2")))
+    (AnyDigit.capture.atLeastAtMost(1, 3) + AnyDigit).findCapturesIn("123") shouldBe List(List(Some("2")))
   }
 
   it should "reject references to groups that don't exist" in {
@@ -474,8 +474,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     val pre = Essentials.HttpUrl(captureDomain = true, isExtensible = true)
 
     val text = "Find me at https://www.google.com or http://wikipedia.org"
-    pre.getMatches(text) shouldBe List("https://www.google.com", "http://wikipedia.org")
-    pre.getCaptures(text) shouldBe List(List(Some("google")), List(Some("wikipedia")))
+    pre.findAllIn(text) shouldBe List("https://www.google.com", "http://wikipedia.org")
+    pre.findCapturesIn(text) shouldBe List(List(Some("google")), List(Some("wikipedia")))
   }
 
   it should "inline flag modifiers using fluent modifier methods (ignoreCase, multiline, dotall)" in {
@@ -504,8 +504,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "keep a choice with ignoreCase together in a concatenation" in {
     val pre = (Pregex("a") | "b").ignoreCase + "c"
-    pre.getMatches("Ac Bc") shouldBe List("Ac", "Bc")
-    pre.getMatches("A! B!") shouldBe List()
+    pre.findAllIn("Ac Bc") shouldBe List("Ac", "Bc")
+    pre.findAllIn("A! B!") shouldBe List()
   }
 
   it should "limit chained flags to the pattern they are called on" in {

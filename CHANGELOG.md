@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Upgrading to 3.0
+- Rename `getMatches` to `findAllIn` and `getCaptures` to `findCapturesIn`.
 - Replace `Pregex.Either(...)` with `Choice(...)`.
 - Invalid group names, group indexes, inline flags and numbers of repetitions now throw an `IllegalArgumentException` when the pattern is created. This matters if they come from user input.
 - Replace your own implementations of `Pregex` with `Pregex.raw("...")`.
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scalafix**: `sbt "scalafixAll --check"` rejects `var`, `null`, `return`, `while`, casts, mutable collections, getters, skipped tests, suppressed warnings, unfinished code and public members without an explicit type. It also runs in CI.
 
 ### Changed
+- **`getMatches` and `getCaptures` are now called `findAllIn` and `findCapturesIn`**, to match `findIn`. They work as before.
 - **`Pregex` can't be extended outside of the library**: It is now an abstract class with a private constructor. Previously a custom pattern such as `EUR|USD` without a group compiled, but changed its meaning when it was combined with others. Use `Pregex.raw("EUR|USD")`, which is grouped automatically.
 - **`Backreference` must refer to an existing group**: Otherwise, using the pattern throws an `IllegalArgumentException`. Previously `Backreference(2)` never matched if there was only one group, and `Backreference(11)` matched group 1 followed by the text `1`.
 - **An empty `Choice()` never matches**, like `AnyFrom("")`. Previously it matched the empty text, so `Pregex("id=") + Choice(words.map(Pregex(_))*)` matched `id=` everywhere if there were no words.
@@ -35,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Slow search in `Essentials.Email`**: Searching a long text without an `@` with `isExtensible = true` no longer takes quadratic time. Previously 50,000 letters took about 11 seconds.
-- **Wrong text for a repeated capture**: `(AnyDigit.capture.oneOrMore + AnyDigit).getCaptures("12")` now returns `1` instead of `2`. The regex contained an extra group, `(?:(\d))+`, which Java doesn't handle correctly. It can still report the wrong text if a capture is only a part of what is repeated, as in `(AnyDigit.capture + ",").oneOrMore`.
+- **Wrong text for a repeated capture**: `(AnyDigit.capture.oneOrMore + AnyDigit).findCapturesIn("12")` now returns `1` instead of `2`. The regex contained an extra group, `(?:(\d))+`, which Java doesn't handle correctly. It can still report the wrong text if a capture is only a part of what is repeated, as in `(AnyDigit.capture + ",").oneOrMore`.
 
 ---
 

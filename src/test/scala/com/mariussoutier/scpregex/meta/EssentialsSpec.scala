@@ -60,12 +60,12 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "capture the domain name if requested" in {
     val url = Essentials.HttpUrl(captureDomain = true)
-    url.getCaptures("http://www.google.com") shouldBe List(List(Some("google")))
-    url.getCaptures("https://wikipedia.org") shouldBe List(List(Some("wikipedia")))
+    url.findCapturesIn("http://www.google.com") shouldBe List(List(Some("google")))
+    url.findCapturesIn("https://wikipedia.org") shouldBe List(List(Some("wikipedia")))
   }
 
   it should "not capture anything by default" in {
-    Essentials.HttpUrl().getCaptures("http://www.google.com") shouldBe List(List())
+    Essentials.HttpUrl().findCapturesIn("http://www.google.com") shouldBe List(List())
   }
 
   it should "match other top-level domains" in {
@@ -120,7 +120,7 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "capture only the domain name if the URL has a path" in {
     val url = Essentials.HttpUrl(captureDomain = true)
-    url.getCaptures("https://www.google.com/search?q=scala") shouldBe List(List(Some("google")))
+    url.findCapturesIn("https://www.google.com/search?q=scala") shouldBe List(List(Some("google")))
   }
 
   "Essentials.Email" should "match valid email addresses" in {
@@ -217,8 +217,8 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "match line by line with explicit boundaries" in {
     val lines = "2026-01-01\n2026-01-02"
-    Essentials.Date().multiline.getMatches(lines) shouldBe empty
-    (MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.getMatches(lines) shouldBe
+    Essentials.Date().multiline.findAllIn(lines) shouldBe empty
+    (MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.findAllIn(lines) shouldBe
       List("2026-01-01", "2026-01-02")
   }
 
