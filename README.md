@@ -11,7 +11,7 @@ A human-readable, programmable regular expression library for Scala. Ported from
 - **Human-Readable API**: Use English-like names for regex components instead of cryptic symbols.
 - **Type-Safe**: Leverage Scala's type system to build patterns.
 - **Composable**: Combine small patterns into larger ones using operators.
-- **Cross-Compiled**: Supports Scala 2.13 and Scala 3.9+ (LTS, needs JDK 17).
+- **Cross-Compiled**: Supports Scala 2.13 and Scala 3.9+ (LTS). Both need JDK 17 or later.
 - **No Dependencies**: Built on top of the standard `java.util.regex` engine.
 
 ## Installation
@@ -57,9 +57,9 @@ val matches = emailPattern.findAllIn(text)
 | **Classes** | `\d` / `\D` | `AnyDigit` / `AnyButDigit` | Digits |
 | | `\w` / `\W` | `AnyWordChar` / `AnyButWordChar` | Word characters |
 | | `\s` / `\S` | `AnyWhitespace` / `AnyButWhitespace` | Whitespace |
-| | `[a-z]` | `AnyLowercaseLetter` | Lowercase |
-| | `[A-Z]` | `AnyUppercaseLetter` | Uppercase |
-| | `[a-zA-Z]` | `AnyLetter` | Any letter |
+| | `[a-z]` or `\p{Lower}` | `AnyLowercaseLetter` | Lowercase |
+| | `[A-Z]` or `\p{Upper}` | `AnyUppercaseLetter` | Uppercase |
+| | `[a-zA-Z]` or `\p{Alpha}` | `AnyLetter` | Any letter |
 | | `[abc]` | `AnyFrom("abc")` | Character set |
 | | `[^abc]` | `AnyButFrom("abc")` | Negated set |
 | **Quantifiers** | `?` | `.optional` | 0 or 1 |
@@ -98,16 +98,18 @@ The library provides classes that correspond to standard regex tokens. All core 
 | Class | Regex | Description |
 |-------|-------|-------------|
 | `AnyDigit` | `\d` | Any numeric character |
-| `AnyLetter` | `[a-zA-Z]` | Any alphabetic character |
-| `AnyLowercaseLetter` | `[a-z]` | Any lowercase letter |
-| `AnyUppercaseLetter` | `[A-Z]` | Any uppercase letter |
+| `AnyLetter` | `\p{Alpha}` | Any ASCII letter |
+| `AnyLowercaseLetter` | `\p{Lower}` | Any lowercase ASCII letter |
+| `AnyUppercaseLetter` | `\p{Upper}` | Any uppercase ASCII letter |
 | `AnyWhitespace` | `\s` | Any whitespace character |
 | `AnyFrom("abc")` | `[abc]` | Any character from the provided string |
 | `Any` | `.` | Any character (except newline) |
 
 All of them except `Any` have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`), also available as `.negate`.
 
-A choice between character classes is merged into a single class: `AnyLetter | AnyDigit` becomes `[[a-zA-Z]\d]`. This keeps repetitions such as `(AnyLetter | AnyDigit).oneOrMore` safe on long input.
+The predefined classes only cover ASCII. Add `.unicodeCharClass` to include all of Unicode: `AnyLetter.unicodeCharClass` matches `ü`.
+
+A choice between character classes is merged into a single class: `AnyLetter | AnyDigit` becomes `[\p{Alpha}\d]`. This keeps repetitions such as `(AnyLetter | AnyDigit).oneOrMore` safe on long input.
 
 `CharacterClass` is sealed, because merging only works if a class keeps its meaning inside `[...]`. The compiler can't check that for custom classes, and a violation would silently match the wrong text. For your own classes, use `AnyFrom("abc")` or `Pregex.raw("[a-f]")`.
 
@@ -141,12 +143,14 @@ Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compil
 #### Assertions
 
 - `MatchStart`: `^`
-- `MatchEnd`: `$`
-- `WordBoundary`: `\b`
+- `MatchEnd`: `$`. Also matches before a line break at the end of the text, use `InputEnd` to avoid that.
+- `WordBoundary`: `\b`. Only ASCII letters, digits and `_` belong to a word, unless you apply `.unicodeCharClass`. Before Java 19, other letters always do.
 - `pattern.followedBy(assertion)`: `(?=...)` (Positive Lookahead)
 - `pattern.notFollowedBy(assertion)`: `(?!...)` (Negative Lookahead)
 - `pattern.precededBy(assertion)`: `(?<=...)` (Positive Lookbehind)
 - `pattern.notPrecededBy(assertion)`: `(?<!...)` (Negative Lookbehind)
+
+Groups in a lookbehind are numbered before those of the pattern, because the lookbehind comes first in the regex.
 
 #### Groups
 
@@ -166,7 +170,7 @@ val named = AnyLetter.capture("letter") + NamedBackreference("letter")
 (AnyDigit.capture + named).matches("1aa") // true
 ```
 
-A `Backreference` to a group that doesn't exist throws an `IllegalArgumentException` when the complete pattern is used.
+A `Backreference` to a group that doesn't exist throws an `IllegalArgumentException` when the complete pattern is used. So does an index from 10 if the group comes after the reference, because Java would read `\11` as group 1 followed by the text `1`.
 
 ### Operators and DSL
 
@@ -191,7 +195,7 @@ Without the wrapper, it depends on the Scala version:
 | Stable `val` member: `Choice(config.separator, "-")` | doesn't compile | compiles |
 | `def` or computed string: `Choice(name.trim, "-")` | doesn't compile | doesn't compile |
 
-To combine a long list, such as words from a file, use a single `Choice`. Adding thousands of patterns one by one with `|` or `+` nests them so deeply that it throws a `StackOverflowError`:
+To combine a long list, such as words from a file, use a single `Choice`:
 
 ```scala
 Choice(words.map(Pregex(_))*)    // Scala 3, or Scala 2.13 with -Xsource:3
@@ -199,6 +203,8 @@ Choice(words.map(Pregex(_)): _*) // Scala 2.13
 ```
 
 If the list is empty, the `Choice` never matches.
+
+Combining the patterns one by one with `|` has the same result. Concatenating many thousands of patterns with `+` can throw a `StackOverflowError`, because Java matches them recursively.
 
 Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
 
@@ -217,7 +223,8 @@ The `Pregex` trait provides several methods for interacting with text:
 
 - `findAllIn(text: String): List[String]`: Returns all matches in the text.
 - `findCapturesIn(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
-- `split(text: String): List[String]`: Splits the text by the pattern.
+- `split(text: String): List[String]`: Splits the text by the pattern. Empty parts at the end are dropped.
+- `split(text: String, limit: Int): List[String]`: Splits the text into at most `limit` parts. A negative limit returns all parts, including empty ones at the end.
 - `replace(text: String, replacement: String): String`: Replaces all matches with the literal replacement.
 - `replaceAll(text: String, replacement: String): String`: Replaces all matches. The replacement can refer to captured groups.
 - `matches(text: String): Boolean`: Returns true if the entire text matches the pattern.
@@ -254,7 +261,7 @@ val javaPattern = p.toPattern
 val javaPatternWithFlags = p.toPattern(Pattern.CASE_INSENSITIVE, Pattern.MULTILINE)
 ```
 
-`toRegex` and `r` don't take Java flags, because a Scala `Regex` can't support all of them. For `Pattern.LITERAL` and `Pattern.CANON_EQ`, which have no modifier, use `toPattern`.
+`toRegex` and `r` don't take Java flags, because a Scala `Regex` can't support all of them. For `Pattern.LITERAL` and `Pattern.CANON_EQ`, which have no modifier, use `toPattern`. `LITERAL` is only useful for raw patterns, because it matches the text of the regex itself, which is `\Qa\E` for `Pregex("a")`.
 
 ### Regular Expression Flag Modifiers
 
@@ -358,8 +365,8 @@ The compiler can't catch this where a method accepts a `String`. `AnyDigit + (":
 The library includes some pre-defined patterns in `com.mariussoutier.scpregex.meta.Essentials`:
 
 - `IPv4()`: An IPv4 address with octets from 0 to 255, without leading zeros.
-- `HttpUrl()`: A web URL with any top-level domain, and optionally a port, path, query and fragment. `captureDomain = true` captures the domain name.
-- `Email()`: An email address with up to 64 characters before the `@`.
+- `HttpUrl()`: A web URL with any top-level domain, and optionally a port from 1 to 65535, path, query and fragment. `captureDomain = true` captures the domain name.
+- `Email()`: An email address with up to 64 characters before the `@`, which can include single dots, but not at the start or end.
 - `HexColor()`: A color code such as `#abc` or `#AABBCC`.
 - `Date()`: A date as `YYYY-MM-DD`. The length of the month is not checked, so `2026-02-30` matches. Use `LocalDate.parse` to validate dates.
 - `Time()`: A 24-hour time as `HH:MM`, or as `HH:MM:SS` with `includeSeconds = true`.

@@ -124,6 +124,29 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
     }
   }
 
+  it should "only refer to an earlier group if the index has several digits" in {
+    val input = for {
+      before <- smallPattern
+      after <- smallPattern
+      count <- Gen.choose(7, 12)
+      index <- Gen.choose(1, 14)
+    } yield (before, after, count, index)
+    forAll(input) { case (before, after, count, index) =>
+      val start = before + Pregex.raw("(a)" * count)
+      val groupsBefore = start.toPattern.matcher("").groupCount()
+      val allGroups = groupsBefore + after.toPattern.matcher("").groupCount()
+      Try((start + Backreference(index) + after).toPattern).isSuccess shouldBe
+        index <= (if (index < 10) allGroups else groupsBefore)
+    }
+  }
+
+  "split" should "keep all parts with a negative limit" in {
+    val part = Gen.listOf(Gen.oneOf("ab1 ".toSeq)).map(_.mkString)
+    forAll(Gen.nonEmptyListOf(part)) { parts =>
+      Pregex(",").split(parts.mkString(","), -1) shouldBe parts
+    }
+  }
+
   "A raw pattern" should "behave like the pattern it was taken from" in {
     val input = for {
       a <- smallPattern

@@ -19,12 +19,16 @@ abstract class Pregex private[core] () {
   /** The regex in a form that can be followed by a quantifier. */
   private[core] def repeatable: String = s"(?:$regex)"
 
+  /** The patterns that this one adds to a [[Choice]]. */
+  private[core] def branches: Vector[Pregex] = Vector(this)
+
   def +(other: Pregex): Pregex = (this, other) match {
     case (Literal(a), Literal(b)) => Literal(a + b)
     case _ => Concatenate(this, other)
   }
   def +(other: String): Pregex = if (other.isEmpty) this else this + Literal(other)
-  def |(other: Pregex): Pregex = Choice(this, other)
+  /** Matches this pattern or the other one. The branches of a [[Choice]] are added to the new one, not nested. */
+  def |(other: Pregex): Pregex = Choice((branches ++ other.branches)*)
   /**
    * Matches this pattern or the string.
    *
@@ -45,6 +49,12 @@ abstract class Pregex private[core] () {
   def followedBy(assertion: String): Pregex = FollowedBy(this, Literal(assertion))
   def notFollowedBy(assertion: Pregex): Pregex = NotFollowedBy(this, assertion)
   def notFollowedBy(assertion: String): Pregex = NotFollowedBy(this, Literal(assertion))
+  /**
+   * Matches this pattern only directly after the assertion.
+   *
+   * The assertion comes first in the regex, so its groups are numbered before those of this pattern. This also applies
+   * to [[notPrecededBy]].
+   */
   def precededBy(assertion: Pregex): Pregex = PrecededBy(this, assertion)
   def precededBy(assertion: String): Pregex = PrecededBy(this, Literal(assertion))
   def notPrecededBy(assertion: Pregex): Pregex = NotPrecededBy(this, assertion)
@@ -65,6 +75,10 @@ abstract class Pregex private[core] () {
   /** Extends [[ignoreCase]] to all letters. It has no effect without it. */
   def unicodeCase: Pregex = InlineFlag(this, "u")
   def comments: Pregex = InlineFlag(this, "x")
+  /**
+   * Extends the predefined character classes, such as [[AnyLetter]], [[AnyDigit]] and [[AnyWordChar]], and
+   * [[WordBoundary]] from ASCII to all of Unicode. Includes [[unicodeCase]].
+   */
   def unicodeCharClass: Pregex = InlineFlag(this, "U")
   def unixLines: Pregex = InlineFlag(this, "d")
 
@@ -74,19 +88,22 @@ abstract class Pregex private[core] () {
   def r: scala.util.matching.Regex = toRegex
 
   def toPattern: java.util.regex.Pattern = compiledPattern
-  /** Compiles with Java flags, including `LITERAL` and `CANON_EQ`, which have no modifier. */
+  /**
+   * Compiles with Java flags, including `LITERAL` and `CANON_EQ`, which have no modifier.
+   *
+   * `LITERAL` matches the text of [[regex]] itself, so it is only useful for a [[RawPregex]]. `Pregex("a")` already
+   * matches literally. Its regex is `\Qa\E`, and with `LITERAL` it would only match that text.
+   */
   def toPattern(flags: Int*): java.util.regex.Pattern = {
-    val compiled = Pattern.compile(regex, flags.foldLeft(0)(_ | _))
-    if (flags.contains(Pattern.LITERAL)) compiled else withValidReferences(compiled)
+    val combined = flags.foldLeft(0)(_ | _)
+    val compiled = Pattern.compile(regex, combined)
+    if ((combined & Pattern.LITERAL) != 0) compiled else withValidReferences(compiled)
   }
 
   private lazy val compiledPattern: Pattern = withValidReferences(Pattern.compile(regex))
 
-  /** Java accepts an index without a group: it never matches, or is read as a shorter index followed by digits. */
   private def withValidReferences(compiled: Pattern): Pattern = {
-    val index = Backreference.highestIndex(this)
-    val groupCount = compiled.matcher("").groupCount()
-    require(index <= groupCount, s"Group $index doesn't exist, the number of groups is $groupCount: $regex")
+    Backreference.requireValid(this, compiled)
     compiled
   }
 
@@ -102,8 +119,22 @@ abstract class Pregex private[core] () {
     }.toList
   }
 
-  def split(text: String): List[String] = {
-    compiledPattern.split(text).toList
+  /**
+   * Splits the text at each match, like Java's `Pattern.split`.
+   *
+   * Empty parts at the end are dropped, but not those at the start: splitting `,a,,` at each comma returns `""` and
+   * `"a"`. To keep them, use a negative limit: `split(text, -1)`.
+   */
+  def split(text: String): List[String] = split(text, 0)
+
+  /**
+   * Splits the text at each match, like Java's `Pattern.split`.
+   *
+   * @param limit the maximum number of parts if positive, the last one contains the rest of the text. With a negative
+   *              limit, all parts are returned. With 0, empty parts at the end are dropped.
+   */
+  def split(text: String, limit: Int): List[String] = {
+    compiledPattern.split(text, limit).toList
   }
 
   /**
@@ -219,15 +250,16 @@ case class Choice(patterns: Pregex*) extends Pregex {
   }
 
   /** The branches, including those of nested choices, if all of them are character classes. */
-  private def characterClasses: Option[Seq[CharacterClass]] =
+  private def characterClasses: Option[Vector[CharacterClass]] =
     if (patterns.isEmpty) None
-    else patterns.foldLeft(Option(Seq.empty[CharacterClass])) {
+    else patterns.foldLeft(Option(Vector.empty[CharacterClass])) {
       case (Some(classes), c: CharacterClass) => Some(classes :+ c)
       case (Some(classes), c: Choice) => c.characterClasses.map(classes ++ _)
       case _ => None
     }
 
   override private[core] def grouped: String = s"(?:$regex)"
+  override private[core] def branches: Vector[Pregex] = patterns.toVector
 }
 
 object Pregex {

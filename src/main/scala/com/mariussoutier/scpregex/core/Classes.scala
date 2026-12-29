@@ -35,33 +35,36 @@ case object AnyButWordChar extends CharacterClass {
   override def negate: CharacterClass = AnyWordChar
 }
 
+/** An ASCII letter. For all letters, such as `ü`, use `AnyLetter.unicodeCharClass`. */
 case object AnyLetter extends CharacterClass {
-  override def regex: String = "[a-zA-Z]"
+  override def regex: String = "\\p{Alpha}"
   override def negate: CharacterClass = AnyButLetter
 }
 
 case object AnyButLetter extends CharacterClass {
-  override def regex: String = "[^a-zA-Z]"
+  override def regex: String = "\\P{Alpha}"
   override def negate: CharacterClass = AnyLetter
 }
 
+/** An ASCII lowercase letter, or any other one with `unicodeCharClass`. */
 case object AnyLowercaseLetter extends CharacterClass {
-  override def regex: String = "[a-z]"
+  override def regex: String = "\\p{Lower}"
   override def negate: CharacterClass = AnyButLowercaseLetter
 }
 
 case object AnyButLowercaseLetter extends CharacterClass {
-  override def regex: String = "[^a-z]"
+  override def regex: String = "\\P{Lower}"
   override def negate: CharacterClass = AnyLowercaseLetter
 }
 
+/** An ASCII uppercase letter, or any other one with `unicodeCharClass`. */
 case object AnyUppercaseLetter extends CharacterClass {
-  override def regex: String = "[A-Z]"
+  override def regex: String = "\\p{Upper}"
   override def negate: CharacterClass = AnyButUppercaseLetter
 }
 
 case object AnyButUppercaseLetter extends CharacterClass {
-  override def regex: String = "[^A-Z]"
+  override def regex: String = "\\P{Upper}"
   override def negate: CharacterClass = AnyUppercaseLetter
 }
 

@@ -83,6 +83,8 @@ object PregexGenerators {
         2 -> leaf,
         4 -> pair.map { case (a, b) => a + b },
         3 -> pair.map { case (a, b) => a | b },
+        // Unlike `|`, this keeps nested choices
+        1 -> pair.map { case (a, b) => Choice(a, b) },
         1 -> Gen.oneOf(Gen.const(Choice()), inner.map(Choice(_))),
         3 -> quantifier,
         1 -> capturingQuantifier,

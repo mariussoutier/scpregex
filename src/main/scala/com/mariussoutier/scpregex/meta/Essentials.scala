@@ -28,7 +28,17 @@ object Essentials {
    * This is not a list of the existing ones, because new ones are added over time.
    */
   private val topLevelDomain =
-    (Pregex("xn--") + (alphanum | AnyFrom("-")).atMost(58) + alphanum) | AnyLetter.atLeastAtMost(2, 63)
+    (Pregex("xn--").ignoreCase + (alphanum | AnyFrom("-")).atMost(58) + alphanum) | AnyLetter.atLeastAtMost(2, 63)
+
+  /** A number from 1 to 65535, without leading zeros. The longest alternatives come first, as in [[IPv4]]. */
+  private val portNumber = Choice(
+    Pregex("6553") + AnyFrom("012345"),
+    Pregex("655") + AnyFrom("012") + AnyDigit,
+    Pregex("65") + AnyFrom("01234") + AnyDigit.exactly(2),
+    Pregex("6") + AnyFrom("01234") + AnyDigit.exactly(3),
+    AnyFrom("12345") + AnyDigit.exactly(4),
+    AnyFrom("123456789") + AnyDigit.atMost(3)
+  )
 
   /** Everything before the top-level domain. The number of labels is limited by the maximum length of a domain. */
   private val domainName = domainLabel + (Pregex(".") + domainLabel).atMost(125)
@@ -52,6 +62,7 @@ object Essentials {
 
   /**
    * Matches an HTTP or HTTPS URL. The protocol, `www.`, port, path, query and fragment are optional.
+   * A port must be between 1 and 65535, without leading zeros.
    *
    * The top-level domain is not checked for existence. IP addresses and hosts without a top-level domain, such as
    * `localhost`, don't match.
@@ -62,10 +73,10 @@ object Essentials {
    * @param captureDomain captures the domain without `www.` and the top-level domain, e.g. `google`
    */
   def HttpUrl(captureDomain: Boolean = false, isExtensible: Boolean = false): Pregex = {
-    val httpProtocol = (Pregex("http") + Optional("s") + "://").optional
-    val www = Optional("www.")
+    val httpProtocol = (Pregex("http") + Optional("s") + "://").ignoreCase.optional
+    val www = Optional("www.").ignoreCase
     val domain = if (captureDomain) domainName.capture else domainName
-    val port = (Pregex(":") + AnyDigit.atLeastAtMost(1, 5)).optional
+    val port = (Pregex(":") + portNumber).optional
     val pathQueryFragment = (AnyFrom("/?#") + AnyButWhitespace.zeroOrMore).optional
     complete(httpProtocol + www + domain + "." + topLevelDomain + port + pathQueryFragment, isExtensible)
   }
@@ -75,11 +86,12 @@ object Essentials {
    * Based on a simplified version of RFC 5322.
    *
    * The part before the `@` has at most 64 characters, as defined in RFC 5321. With `isExtensible = true`, only the
-   * last 64 characters of a longer one are matched.
+   * last 64 characters of a longer one are matched. It can contain single dots, but not at its start or end.
    */
   def Email(isExtensible: Boolean = false): Pregex = {
     // Without a limit, searching a long text without an `@` takes quadratic time
-    val user = (alphanum | AnyFrom("._%+-")).atLeastAtMost(1, 64)
+    val userChar = alphanum | AnyFrom("_%+-")
+    val user = userChar + (userChar | Pregex(".").notFollowedBy(AnyFrom(".@"))).atMost(63)
     complete(user + "@" + domainName + "." + topLevelDomain, isExtensible)
   }
 
