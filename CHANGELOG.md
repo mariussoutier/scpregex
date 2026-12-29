@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rename `getMatches` to `findAllIn` and `getCaptures` to `findCapturesIn`.
 - Replace `Pregex.Either(...)` with `Choice(...)`.
 - Invalid group names, group indexes, inline flags and numbers of repetitions now throw an `IllegalArgumentException` when the pattern is created. This matters if they come from user input.
+- Incomplete raw patterns such as `Pregex.raw("(")` now throw a `PatternSyntaxException` when they are created.
 - Replace your own implementations of `Pregex` with `Pregex.raw("...")`.
 - Using a pattern with a `Backreference` to a group that doesn't exist now throws an `IllegalArgumentException`.
 - An empty `Choice()` no longer matches anything. This matters if you build it from a list that can be empty.
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An empty `Choice()` never matches**, like `AnyFrom("")`. Previously it matched the empty text, so `Pregex("id=") + Choice(words.map(Pregex(_))*)` matched `id=` everywhere if there were no words.
 - **`Essentials.Email` limits the part before the `@` to 64 characters**, as defined in RFC 5321. With `isExtensible = true`, only the last 64 characters of a longer one are matched.
 - **Group names, group indexes and inline flags are validated**: `capture(name)`, `backref`, `NamedCapture`, `Backreference`, `NamedBackreference` and `InlineFlag` now throw an `IllegalArgumentException` for invalid values. Previously a name such as `"a>.*)|(?<b"` changed the pattern, and `Backreference(-1)` matched the text `-1`.
+- **Raw patterns are validated**: `Pregex.raw` and `RawPregex` now throw a `PatternSyntaxException` if the value isn't a complete regex. Previously they failed on first use, or not at all: `Pregex.raw("a)(?:b") + "c"` matched `abc`.
 - **Numbers of repetitions are validated**: `exactly`, `atLeast`, `atMost` and `atLeastAtMost` now throw an `IllegalArgumentException` for negative numbers, or if the minimum is greater than the maximum. Previously they threw a `PatternSyntaxException`, but only when the pattern was first used.
 - **`unicodeCharClass` applies to letters**: `AnyLetter`, `AnyLowercaseLetter`, `AnyUppercaseLetter` and their negated versions now compile to `\p{Alpha}`, `\p{Lower}` and `\p{Upper}`. By default, they still only cover ASCII. Previously `AnyLetter.unicodeCharClass` didn't match `ü`, although `AnyWordChar.unicodeCharClass` did.
 - **`|` between two character classes returns a `CharacterClass`** instead of a `Pregex`, so the result can be negated: `(AnyDigit | AnyFrom("ab")).negate`. The regex stays the same.
@@ -55,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stack overflow with many `|`**: Thousands of patterns can now be combined one by one with `|`.
 - **Case of protocol and domain**: `Essentials.HttpUrl` ignores the case of `http://` and `www.`, and like `Essentials.Email` that of `xn--`. Previously `captureDomain = true` captured `WWW.google` in `https://WWW.google.com`.
 - **Slow search in `Essentials.Email`**: Searching a long text without an `@` with `isExtensible = true` no longer takes quadratic time. Previously 50,000 letters took about 11 seconds.
-- **Wrong text for a repeated capture**: `(AnyDigit.capture.oneOrMore + AnyDigit).findCapturesIn("12")` now returns `1` instead of `2`. The regex contained an extra group, `(?:(\d))+`, which Java doesn't handle correctly. It can still report the wrong text if a capture is only a part of what is repeated, as in `(AnyDigit.capture + ",").oneOrMore`.
+- **Wrong text for a repeated capture**: `(AnyDigit.capture.oneOrMore + AnyDigit).findCapturesIn("12")` now returns `1` instead of `2`. The regex contained an extra group, `(?:(\d))+`, which Java doesn't handle correctly. This also works with `group`, `atomic`, flags or a `Choice` with a single branch around the capture. It can still report the wrong text if a capture is only a part of what is repeated, as in `(AnyDigit.capture + ",").oneOrMore`, or if it is in a raw pattern.
 
 ---
 

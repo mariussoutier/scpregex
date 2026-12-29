@@ -3,25 +3,34 @@ package com.mariussoutier.scpregex.core
 import java.util.regex.Pattern
 import scala.annotation.tailrec
 
-case class Capture(pattern: Pregex) extends Pregex {
+/** A group that captures its text. */
+sealed trait CapturingGroup extends Pregex {
+  /** The same group with a changed content. */
+  private[core] def mapContent(f: Pregex => Pregex): CapturingGroup
+
+  override private[core] def asCapture: Option[CapturingGroup] = Some(this)
+}
+
+case class Capture(pattern: Pregex) extends CapturingGroup {
   override def regex: String = s"(${pattern.regex})"
-  // Without another group around it: in `(?:(a))+`, Java can report the wrong repetition as captured
-  override private[core] def repeatable: String = regex
+  override private[core] def mapContent(f: Pregex => Pregex): CapturingGroup = Capture(f(pattern))
 }
 
 /** The name must start with an ASCII letter, followed by ASCII letters and digits only. */
-case class NamedCapture(pattern: Pregex, name: String) extends Pregex {
+case class NamedCapture(pattern: Pregex, name: String) extends CapturingGroup {
   GroupName.requireValid(name)
   override def regex: String = s"(?<$name>${pattern.regex})"
-  override private[core] def repeatable: String = regex
+  override private[core] def mapContent(f: Pregex => Pregex): CapturingGroup = NamedCapture(f(pattern), name)
 }
 
 case class Group(pattern: Pregex) extends Pregex {
   override def regex: String = s"(?:${pattern.regex})"
+  override private[core] def asCapture: Option[CapturingGroup] = pattern.asCapture
 }
 
 case class AtomicGroup(pattern: Pregex) extends Pregex {
   override def regex: String = s"(?>${pattern.regex})"
+  override private[core] def asCapture: Option[CapturingGroup] = pattern.asCapture.map(_.mapContent(AtomicGroup(_)))
 }
 
 /**
