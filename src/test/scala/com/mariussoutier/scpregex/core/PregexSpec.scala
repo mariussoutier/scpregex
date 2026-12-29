@@ -139,7 +139,13 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "not merge a choice with other patterns" in {
     (AnyDigit | "a").regex shouldBe "(?:\\d)|(?:\\Qa\\E)"
     (AnyDigit | Any).getMatches("1a.") shouldBe List("1", "a", ".")
-    Choice(AnyDigit, Choice()).matches("") shouldBe true
+    Choice(AnyDigit, Choice()).getMatches("1a") shouldBe List("1")
+  }
+
+  it should "never match an empty choice" in {
+    Choice().matches("") shouldBe false
+    Choice(AnyDigit, Choice()).matches("") shouldBe false
+    (Pregex("id=") + Choice()).getMatches("id=foo") shouldBe List()
   }
 
   it should "match the same characters when character classes are merged" in {

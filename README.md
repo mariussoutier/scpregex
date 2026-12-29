@@ -183,6 +183,8 @@ Choice(words.map(Pregex(_))*)    // Scala 3, or Scala 2.13 with -Xsource:3
 Choice(words.map(Pregex(_)): _*) // Scala 2.13
 ```
 
+If the list is empty, the `Choice` never matches.
+
 Methods with a `String` overload, such as `pattern + sep` or `pattern.followedBy(sep)`, accept any string.
 
 An empty string changes nothing when it is concatenated, but it is a branch of its own in an alternation:

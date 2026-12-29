@@ -206,9 +206,10 @@ case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
   override def regex: String = left.grouped + right.grouped
 }
 
+/** Matches any one of the patterns. Without any patterns, it never matches, like an empty [[AnyFrom]]. */
 case class Choice(patterns: Pregex*) extends Pregex {
   override def regex: String = patterns match {
-    case Seq() => ""
+    case Seq() => AnyFrom("").regex
     case Seq(single) => single.regex
     case _ =>
       characterClasses match {

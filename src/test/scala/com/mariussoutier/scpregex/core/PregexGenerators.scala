@@ -83,6 +83,7 @@ object PregexGenerators {
         2 -> leaf,
         4 -> pair.map { case (a, b) => a + b },
         3 -> pair.map { case (a, b) => a | b },
+        1 -> Gen.oneOf(Gen.const(Choice()), inner.map(Choice(_))),
         3 -> quantifier,
         1 -> capturingQuantifier,
         1 -> Gen.oneOf(quantifier, capturingQuantifier).map(_.nonGreedy),
@@ -140,6 +141,7 @@ object PregexGenerators {
       val candidates = (alphabet ++ lineBreaks ++ nonAscii).filter(char => ReferenceMatcher.matches(c, char.toString))
       if (candidates.isEmpty) Gen.const("") else Gen.oneOf(candidates).map(_.toString)
     case Concatenate(a, b) => Gen.zip(textFor(a), textFor(b)).map { case (x, y) => x + y }
+    case Choice() => Gen.const("")
     case Choice(patterns @ _*) => Gen.oneOf(patterns).flatMap(textFor)
     case Optional(p) => repeated(p, 0, 1)
     case ZeroOrMore(p) => repeated(p, 0, 3)
