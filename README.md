@@ -167,6 +167,18 @@ Calling them on anything else, such as `Pregex("abc").nonGreedy`, doesn't compil
 
 Groups in a lookbehind are numbered before those of the pattern, because the lookbehind comes first in the regex.
 
+Java needs a maximum length for a lookbehind, so set a limit instead of using `oneOrMore`, `zeroOrMore` or `atLeast`:
+
+```scala
+Pregex("a").precededBy(Pregex("x") + AnyDigit.atLeastAtMost(1, 20)) // (?<=\Qx\E(?:\d){1,20})\Qa\E
+```
+
+> **Note:** The compiler can't check this:
+>
+> - Without a limit, Java usually throws a `PatternSyntaxException` when the pattern is first used. But it **silently misses matches** in some cases, such as `AnyDigit.oneOrMore + "x" + AnyDigit.oneOrMore` or `(AnyDigit.oneOrMore + "x") | "y"`.
+> - You don't need repetitions at the start: `precededBy(AnyDigit)` finds the same matches as `precededBy(AnyDigit.oneOrMore)`, and is much faster on long text.
+> - Java also rejects backreferences, and most repetitions of an alternation or of a part of variable length, such as `Pregex("x") + (Pregex("ab") | "c").atMost(3)`. Match the text before with a normal pattern instead, and capture the part you need.
+
 #### Groups
 
 - `pattern.capture`: `(...)` (Capturing group)
@@ -368,7 +380,9 @@ A raw pattern must be a **complete** regex. It is treated as one unit and groupe
 
 - `Pregex.raw("a|b") + "c"` matches `ac` or `bc`.
 - Inline flags only apply within the raw pattern. `Pregex.raw("(?i)") + "abc"` stays case-sensitive, use `Pregex("abc").ignoreCase` instead.
-- Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` don't work.
+- Fragments such as `Pregex.raw("(")` or `Pregex.raw("+")` throw a `PatternSyntaxException` immediately.
+- It can refer to a named group outside of it, such as `Pregex.raw("\\k<name>")`. References with an index, such as `\1`, count all groups of the complete pattern and are not checked, so prefer names.
+- Repeat a capture with `Pregex.raw("\\d").capture.oneOrMore` instead of `Pregex.raw("(\\d)").oneOrMore`, where Java can report the wrong repetition as captured.
 - In comments mode, end the value with a line break if its last line has a comment: `Pregex.raw("(?x)a # note\n")`. Otherwise the comment also covers the parenthesis that closes the group, and the combined pattern throws a `PatternSyntaxException`.
 
 ### Custom Patterns

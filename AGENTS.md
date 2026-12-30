@@ -4,6 +4,7 @@
 * don't use getters
 * Add all new features to CHANGELOG.md
 * Check ROADMAP.md before you suggest or add a feature. Add postponed ideas and rejected features there, with the reason, and remove ideas once they are implemented
+* Before adding a workaround, a new abstraction or an API parameter, propose it first: the problem and how common it is, the options including "document it", and the cost of each. Wait for a decision
 * Every new combinator needs a property test. Add it to `PregexGenerators` and `ReferenceMatcher` if possible
 * Every bug fix starts with a test that fails without the fix
 * Don't weaken or delete a test to make it pass. Say so if a test itself is wrong

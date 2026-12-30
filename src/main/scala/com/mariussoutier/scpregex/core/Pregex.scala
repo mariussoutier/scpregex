@@ -17,7 +17,15 @@ abstract class Pregex private[core] () {
   private[core] def grouped: String = regex
 
   /** The regex in a form that can be followed by a quantifier. */
-  private[core] def repeatable: String = s"(?:$regex)"
+  private[core] def repeatable: String = asCapture().fold(s"(?:$regex)")(_.regex)
+
+  /**
+   * An equivalent pattern with the capture on the outside, if only groups and flags surround it. This way it can be
+   * repeated directly: in `(?:(a))+`, Java can report the wrong repetition as captured.
+   *
+   * @param wrap adds the atomic groups and flags around this pattern to the content of the capture
+   */
+  private[core] def asCapture(wrap: Pregex => Pregex = identity): Option[Pregex] = None
 
   /** The patterns that this one adds to a [[Choice]]. */
   private[core] def branches: Vector[Pregex] = Vector(this)
@@ -54,6 +62,10 @@ abstract class Pregex private[core] () {
    *
    * The assertion comes first in the regex, so its groups are numbered before those of this pattern. This also applies
    * to [[notPrecededBy]].
+   *
+   * Java needs a maximum length for the assertion. Set a limit with [[atMost]] or [[atLeastAtMost]] instead of using
+   * [[oneOrMore]], [[zeroOrMore]] or [[atLeast]]. Otherwise, Java usually throws a `PatternSyntaxException` when the
+   * pattern is first used, but it can also silently miss matches, such as with `(?<=\d+x\d+)`.
    */
   def precededBy(assertion: Pregex): Pregex = PrecededBy(this, assertion)
   def precededBy(assertion: String): Pregex = PrecededBy(this, Literal(assertion))
@@ -221,6 +233,9 @@ case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
     case _ => (flag, pattern)
   }
 
+  override private[core] def asCapture(wrap: Pregex => Pregex): Option[Pregex] =
+    pattern.asCapture(p => wrap(InlineFlag(p, flag)))
+
   private def scoped(flags: String, p: Pregex): String = {
     // In comments mode, a trailing comment would otherwise swallow the closing parenthesis
     val end = if (flags.contains('x')) "\n)" else ")"
@@ -232,14 +247,32 @@ case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
  * An existing regex string that is used without escaping.
  *
  * The value must be a complete regex. It is treated as one unit and grouped when combined with other patterns,
- * so fragments such as `"(a"` or `"+"` don't work, and an inline flag such as `"(?i)"` only applies within the value.
+ * so fragments such as `"(a"` or `"+"` throw a `PatternSyntaxException`, which is an `IllegalArgumentException`. An
+ * inline flag such as `"(?i)"` only applies within the value.
+ *
+ * The value can refer to a named group outside of it. References with an index, such as `\1`, count all groups of the
+ * complete pattern and are not checked, so prefer named groups. If the value starts and ends with a capture and is
+ * repeated, Java can report the wrong repetition as captured. Use [[Pregex.capture]] instead.
  *
  * In comments mode, end the value with a line break if its last line has a comment: `"(?x)a # note\n"`. Otherwise the
  * comment also covers the parenthesis that closes the group, and the combined pattern doesn't compile.
  */
 case class RawPregex(value: String) extends Pregex {
+  RawPregex.requireComplete(value)
   override def regex: String = value
   override private[core] def grouped: String = s"(?:$value)"
+}
+
+object RawPregex {
+  private val namedReference = "\\\\k<([a-zA-Z][a-zA-Z0-9]*)>".r
+
+  private def requireComplete(value: String): Unit = {
+    // Java rejects references to unknown names, but the group can be in another part of the complete pattern
+    val outerGroups = namedReference.findAllMatchIn(value).map(_.group(1)).toList.distinct
+      .filterNot(name => value.contains(s"(?<$name>"))
+      .map(name => s"(?<$name>)")
+    val _ = Pattern.compile(outerGroups.mkString + value)
+  }
 }
 
 case class Concatenate(left: Pregex, right: Pregex) extends Pregex {
@@ -268,6 +301,10 @@ case class Choice(patterns: Pregex*) extends Pregex {
     }
 
   override private[core] def grouped: String = s"(?:$regex)"
+  override private[core] def asCapture(wrap: Pregex => Pregex): Option[Pregex] = patterns match {
+    case Seq(single) => single.asCapture(wrap)
+    case _ => None
+  }
   override private[core] def branches: Vector[Pregex] = patterns.toVector
 }
 

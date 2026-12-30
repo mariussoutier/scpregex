@@ -4,7 +4,7 @@ import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.util.regex.Pattern
+import java.util.regex.{Pattern, PatternSyntaxException}
 
 import Pregex._
 
@@ -847,5 +847,78 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "number the groups of a lookbehind first" in {
     val pre = Pregex("b").capture.precededBy(Pregex("a").capture)
     pre.findCapturesIn("ab") shouldBe List(List(Some("a"), Some("b")))
+  }
+
+  it should "capture the last repetition if only groups or flags surround the capture" in {
+    val digit = AnyDigit.capture
+    val cases = List[(String, Pregex)](
+      "group" -> digit.group,
+      "nested groups" -> digit.group.group,
+      "atomic" -> digit.atomic,
+      "flag" -> digit.ignoreCase,
+      "several flags" -> digit.ignoreCase.group.comments,
+      "single choice" -> Choice(digit),
+      "named" -> AnyDigit.capture("name").atomic.ignoreCase
+    )
+    cases.foreach { case (name, pre) =>
+      withClue(s"$name: ") {
+        (pre.oneOrMore + AnyDigit).findCapturesIn("12") shouldBe List(List(Some("1")))
+        (pre.exactly(2) + AnyDigit).findCapturesIn("123") shouldBe List(List(Some("2")))
+      }
+    }
+  }
+
+  it should "keep flags and atomic groups around a repeated capture" in {
+    val letter = Pregex("a").capture.ignoreCase.oneOrMore
+    letter.matches("aA") shouldBe true
+    (letter + "b").matches("aB") shouldBe false
+
+    val atomic = (Pregex("a") | "ab").capture.atomic.oneOrMore + "c"
+    atomic.matches("aac") shouldBe true
+    atomic.matches("abc") shouldBe false
+  }
+
+  it should "reject incomplete raw patterns" in {
+    List("(", ")", "+", "a)(?:b", "a)|(?:b", "[a", "a{2,1}", "\\").foreach { value =>
+      withClue(s"$value: ") {
+        a[PatternSyntaxException] should be thrownBy Pregex.raw(value)
+        a[PatternSyntaxException] should be thrownBy RawPregex(value)
+      }
+    }
+  }
+
+  it should "accept raw patterns that refer to a named group outside of them" in {
+    val quoted = AnyFrom("'\"").capture("quote") + Pregex.raw("\\w+\\k<quote>")
+    quoted.matches("'a'") shouldBe true
+    quoted.matches("'a\"") shouldBe false
+
+    val two = AnyDigit.capture("a") + AnyDigit.capture("b") + Pregex.raw("\\k<b>\\k<a>\\k<b>")
+    two.matches("12212") shouldBe true
+    Pregex.raw("(?<x>a)\\k<x>").matches("aa") shouldBe true
+    a[PatternSyntaxException] should be thrownBy Pregex.raw("\\k<x>)(")
+  }
+
+  it should "support limited repetitions in lookbehinds" in {
+    val digits = AnyDigit.atLeastAtMost(1, 3)
+    val cases = List[(Pregex, String, String)](
+      // assertion, a text where it holds before the `a`, and one where it doesn't
+      (Pregex("x") + digits, "x123a", "x1234a"),
+      (Pregex("x") + AnyDigit.atMost(3), "xa", "x1234a"),
+      (digits + "x" + digits, "12x12a", "x12a"),
+      ((Pregex("x") + digits) | "y", "x12a", "12a")
+    )
+    cases.foreach { case (assertion, matching, other) =>
+      withClue(s"$assertion: ") {
+        Pregex("a").precededBy(assertion).findIn(matching) shouldBe Some("a")
+        Pregex("a").precededBy(assertion).findIn(other) shouldBe None
+        Pregex("a").notPrecededBy(assertion).findIn(matching) shouldBe None
+        Pregex("a").notPrecededBy(assertion).findIn(other) shouldBe Some("a")
+      }
+    }
+  }
+
+  it should "not support backreferences in lookbehinds" in {
+    val pre = AnyLetter.capture("name") + Pregex("b").precededBy(NamedBackreference("name"))
+    an[IllegalArgumentException] should be thrownBy pre.toPattern
   }
 }

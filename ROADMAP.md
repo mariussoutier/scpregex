@@ -17,3 +17,4 @@ Ideas for later, and decisions against a feature with their reasons. Finished wo
 - **Automatic decoders for case classes**: They need Shapeless in Scala 2.13 and `Mirror` in Scala 3. `MatchDecoder[(Int, Int)].map { case (x, y) => Point(x, y) }` is enough.
 - **Modules for Cats, Scalaz, refined or Enumeratum**: More dependencies and maintenance for little gain.
 - **Converting groups to a collection**: A repeated group only keeps its last match, so the result would be misleading.
+- **Unlimited quantifiers in lookbehinds**: Java needs a maximum length. Replacing `oneOrMore` with a high limit needs code for every combinator and hides the limit, although `atLeastAtMost` shows it in the pattern. Rejecting unlimited quantifiers would also reject the ones that work, such as `precededBy(AnyDigit.oneOrMore)`.
