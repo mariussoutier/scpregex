@@ -462,6 +462,10 @@ If you are an AI agent using this library, please keep the following in mind to 
 5. **Replacing Matches:** `replace` inserts the replacement literally, `replaceAll` interprets `$1`, `${name}` and `\`, as in `java.lang.String`. Use `replace` for text that is only known at runtime, and `replaceAll` only to insert captured groups.
 6. **Cheat Sheet:** Use the [Cheat Sheet](#cheat-sheet-regex-to-scpregex) above to quickly translate standard regex components to `scpregex`.
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for ideas and for features that were decided against.
+
 ## License
 
 This project is licensed under the MIT License - see the LICENSE file for details. (Ported from PRegEx by Manos Souliadakis).

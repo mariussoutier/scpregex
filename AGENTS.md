@@ -3,6 +3,7 @@
 * **Avoid** using `var` or mutable data structures
 * don't use getters
 * Add all new features to CHANGELOG.md
+* Check ROADMAP.md before you suggest or add a feature. Add postponed ideas and rejected features there, with the reason, and remove ideas once they are implemented
 * Every new combinator needs a property test. Add it to `PregexGenerators` and `ReferenceMatcher` if possible
 * Every bug fix starts with a test that fails without the fix
 * Don't weaken or delete a test to make it pass. Say so if a test itself is wrong
