@@ -120,6 +120,15 @@ abstract class Pregex private[core] () {
   }
 
   /**
+   * Converts the captured groups of each match: `pattern.as[(Int, Option[String])].findAllIn(text)`.
+   *
+   * A tuple needs one element for each group. Any other type needs a pattern with a single group, or without groups to
+   * convert the whole match. Otherwise, this method throws an `IllegalArgumentException`. Groups that don't always take
+   * part in the match need an `Option`. For your own types, see [[GroupDecoder]] and [[MatchDecoder]].
+   */
+  def as[A](implicit decoder: MatchDecoder[A]): TypedPregex[A] = new TypedPregex(this, decoder)
+
+  /**
    * Splits the text at each match, like Java's `Pattern.split`.
    *
    * Empty parts at the end are dropped, but not those at the start: splitting `,a,,` at each comma returns `""` and

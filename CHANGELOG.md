@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Character ranges**: `AnyBetween('a', 'f')` matches `[a-f]`, and `AnyButBetween('a', 'f')` matches `[^a-f]`. The first character must not come after the last one.
 - **Operations on character classes**: `and` matches characters that are in both classes, and `except` those that are only in the first one, e.g. `AnyLetter.except(AnyFrom("aeiou"))`.
+- **Typed matches**: `pattern.as[(Int, Option[String])]` converts the captured groups of each match, with `findIn`, `findAllIn` and as an extractor. A match that can't be converted is returned as a `DecodeError`. A type that doesn't fit the number of groups throws an `IllegalArgumentException` as soon as `as` is called. Use `GroupDecoder` and `MatchDecoder` for your own types.
+- **Decoders for numbers, `Boolean`, `java.time`, `UUID` and `URI`**: For example, `Essentials.Date(isExtensible = true).as[LocalDate]` finds `2026-02-30`, but reports it as invalid.
 - **`split` with a limit**: `split(text, -1)` keeps empty parts at the end, which `split(text)` drops. A positive limit is the maximum number of parts.
 - **Strict compiler flags**: sbt-tpolecat enables more warnings and turns them into errors on both Scala versions.
 - **Scalafmt**: `sbt "scalafmtAll; scalafmtSbt"` formats the code. CI checks the formatting.

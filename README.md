@@ -244,6 +244,7 @@ The `Pregex` class provides several methods for interacting with text:
 - `replaceAll(text: String, replacement: String): String`: Replaces all matches. The replacement can refer to captured groups.
 - `matches(text: String): Boolean`: Returns true if the entire text matches the pattern.
 - `findIn(text: String): Option[String]`: Returns the first match found in the text.
+- `as[A]: TypedPregex[A]`: Converts the matches to a type, see [Typed Matches](#typed-matches).
 - `regex: String`: Returns the underlying regex string.
 
 `replace` and `replaceAll` differ in the same way as in `java.lang.String`. Both replace every match, but only `replaceAll` gives `$` and `\` a special meaning:
@@ -256,6 +257,55 @@ pair.replaceAll("a-1 b-2", "$2-$1")            // "1-a 2-b"
 ```
 
 Use `replace` for text that is only known at runtime. With `replaceAll`, `"$5"` throws an exception if there is no group 5.
+
+#### Typed Matches
+
+`as` converts the captured groups of each match. A tuple needs one element for each group. The types below are only written out for illustration, the compiler infers them:
+
+```scala
+val number = AnyDigit.oneOrMore
+val pattern: Pregex = Pregex("(") + number.capture + ", " + number.capture + ")"
+val point: TypedPregex[(Int, Int)] = pattern.as[(Int, Int)]
+
+val all: List[Either[DecodeError, (Int, Int)]] = point.findAllIn("(1, 2) and (3, 4)")
+// List(Right((1, 2)), Right((3, 4)))
+
+val first: Option[Either[DecodeError, (Int, Int)]] = point.findIn("(1, 99999999999)")
+// Some(Left(DecodeError(2, "'99999999999' is not a valid Int")))
+
+// The whole text must match, and all groups must be valid
+val sum: Int = "(1, 2)" match {
+  case point((x, y)) => x + y
+  case _ => 0
+}
+
+// All errors and all values
+val (errors, points) = all.partitionMap(identity) // List[DecodeError], List[(Int, Int)]
+```
+
+- A single type, such as `as[Int]`, needs a pattern with one group, or without groups to convert the whole match.
+- If the type doesn't fit the number of groups, `as` throws an `IllegalArgumentException`.
+- A group that doesn't always take part in the match, for example because it is optional, needs an `Option`. Otherwise, the match is a `Left`. An empty group is not `None`.
+- Supported types are `String`, `Boolean`, all number types, `BigInt`, `BigDecimal`, `UUID`, `URI`, and `Instant`, `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` and `ZonedDateTime` in ISO format.
+
+This also validates what a regex can't:
+
+```scala
+Essentials.Date(isExtensible = true).as[LocalDate].findAllIn("2026-02-28, 2026-02-30")
+// List(Right(2026-02-28), Left(DecodeError(0, "'2026-02-30' is not a valid LocalDate")))
+```
+
+For your own types, create a `GroupDecoder` for a single group, or a `MatchDecoder` for all of them. Use `emap` if the conversion can fail:
+
+```scala
+case class Port(value: Int)
+implicit val portDecoder: GroupDecoder[Port] =
+  GroupDecoder[Int].emap(n => if (n <= 65535) Right(Port(n)) else Left(s"$n is not a port"))
+
+case class Point(x: Int, y: Int)
+implicit val pointDecoder: MatchDecoder[Point] =
+  MatchDecoder[(Int, Int)].map { case (x, y) => Point(x, y) }
+```
 
 #### Native Scala Regex & Option Flags
 
@@ -383,7 +433,7 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 - `HttpUrl()`: A web URL with any top-level domain, and optionally a port from 1 to 65535, path, query and fragment. `captureDomain = true` captures the domain name.
 - `Email()`: An email address with up to 64 characters before the `@`, which can include single dots, but not at the start or end.
 - `HexColor()`: A color code such as `#abc` or `#AABBCC`.
-- `Date()`: A date as `YYYY-MM-DD`. The length of the month is not checked, so `2026-02-30` matches. Use `LocalDate.parse` to validate dates.
+- `Date()`: A date as `YYYY-MM-DD`. The length of the month is not checked, so `2026-02-30` matches. Use `.as[LocalDate]` to validate dates, see [Typed Matches](#typed-matches).
 - `Time()`: A 24-hour time as `HH:MM`, or as `HH:MM:SS` with `includeSeconds = true`.
 - `Uuid()`: A UUID.
 - and more to come...
