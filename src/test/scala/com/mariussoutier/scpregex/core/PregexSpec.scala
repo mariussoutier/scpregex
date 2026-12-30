@@ -4,7 +4,7 @@ import com.mariussoutier.scpregex.StackSafety
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.util.regex.Pattern
+import java.util.regex.{Pattern, PatternSyntaxException}
 
 import Pregex._
 
@@ -881,8 +881,8 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
   it should "reject incomplete raw patterns" in {
     List("(", ")", "+", "a)(?:b", "a)|(?:b", "[a", "a{2,1}", "\\").foreach { value =>
       withClue(s"$value: ") {
-        an[IllegalArgumentException] should be thrownBy Pregex.raw(value)
-        an[IllegalArgumentException] should be thrownBy RawPregex(value)
+        a[PatternSyntaxException] should be thrownBy Pregex.raw(value)
+        a[PatternSyntaxException] should be thrownBy RawPregex(value)
       }
     }
   }
@@ -895,7 +895,7 @@ class PregexSpec extends AnyFlatSpec with Matchers with StackSafety {
     val two = AnyDigit.capture("a") + AnyDigit.capture("b") + Pregex.raw("\\k<b>\\k<a>\\k<b>")
     two.matches("12212") shouldBe true
     Pregex.raw("(?<x>a)\\k<x>").matches("aa") shouldBe true
-    an[IllegalArgumentException] should be thrownBy Pregex.raw("\\k<x>)(")
+    a[PatternSyntaxException] should be thrownBy Pregex.raw("\\k<x>)(")
   }
 
   it should "support limited repetitions in lookbehinds" in {

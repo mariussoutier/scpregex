@@ -17,13 +17,15 @@ abstract class Pregex private[core] () {
   private[core] def grouped: String = regex
 
   /** The regex in a form that can be followed by a quantifier. */
-  private[core] def repeatable: String = asCapture.fold(s"(?:$regex)")(_.regex)
+  private[core] def repeatable: String = asCapture().fold(s"(?:$regex)")(_.regex)
 
   /**
    * An equivalent pattern with the capture on the outside, if only groups and flags surround it. This way it can be
    * repeated directly: in `(?:(a))+`, Java can report the wrong repetition as captured.
+   *
+   * @param wrap adds the atomic groups and flags around this pattern to the content of the capture
    */
-  private[core] def asCapture: Option[CapturingGroup] = None
+  private[core] def asCapture(wrap: Pregex => Pregex = identity): Option[Pregex] = None
 
   /** The patterns that this one adds to a [[Choice]]. */
   private[core] def branches: Vector[Pregex] = Vector(this)
@@ -231,8 +233,8 @@ case class InlineFlag(pattern: Pregex, flag: String) extends Pregex {
     case _ => (flag, pattern)
   }
 
-  override private[core] def asCapture: Option[CapturingGroup] =
-    pattern.asCapture.map(_.mapContent(InlineFlag(_, flag)))
+  override private[core] def asCapture(wrap: Pregex => Pregex): Option[Pregex] =
+    pattern.asCapture(p => wrap(InlineFlag(p, flag)))
 
   private def scoped(flags: String, p: Pregex): String = {
     // In comments mode, a trailing comment would otherwise swallow the closing parenthesis
@@ -299,8 +301,8 @@ case class Choice(patterns: Pregex*) extends Pregex {
     }
 
   override private[core] def grouped: String = s"(?:$regex)"
-  override private[core] def asCapture: Option[CapturingGroup] = patterns match {
-    case Seq(single) => single.asCapture
+  override private[core] def asCapture(wrap: Pregex => Pregex): Option[Pregex] = patterns match {
+    case Seq(single) => single.asCapture(wrap)
     case _ => None
   }
   override private[core] def branches: Vector[Pregex] = patterns.toVector
