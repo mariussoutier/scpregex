@@ -81,6 +81,31 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
     }
   }
 
+  "AnyBetween" should "match a character exactly if it is in the range" in {
+    val anyChar = Gen.oneOf(char, Gen.choose(Char.MinValue, Char.MaxValue))
+    forAll(anyChar, anyChar, anyChar) { (a, b, other) =>
+      val (first, last) = if (a <= b) (a, b) else (b, a)
+      Seq(a, b, other).foreach { c =>
+        val isInRange = first <= c && c <= last
+        withClue(s"character: U+${c.toInt.toHexString}\n") {
+          AnyBetween(first, last).matches(c.toString) shouldBe isInRange
+          AnyButBetween(first, last).matches(c.toString) shouldBe !isInRange
+          AnyBetween(first, last).comments.matches(c.toString) shouldBe isInRange
+        }
+      }
+    }
+  }
+
+  "Combined character classes" should "match the union, intersection, difference and complement" in {
+    forAll(characterClass, characterClass, char.map(_.toString)) { (a, b, c) =>
+      (a | b).matches(c) shouldBe (a.matches(c) || b.matches(c))
+      a.and(b).matches(c) shouldBe (a.matches(c) && b.matches(c))
+      a.except(b).matches(c) shouldBe (a.matches(c) && !b.matches(c))
+      (a | b).negate.matches(c) shouldBe !(a | b).matches(c)
+      a.and(b).negate.matches(c) shouldBe !a.and(b).matches(c)
+    }
+  }
+
   "a + b" should "match a text that can be split into a match of a and a match of b" in {
     // Without assertions, because those can look across the split
     val part = Gen.oneOf(literal, characterClass, Gen.zip(literal, literal).map { case (a, b) => a | b })

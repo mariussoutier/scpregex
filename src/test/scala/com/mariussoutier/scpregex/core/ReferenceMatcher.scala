@@ -243,8 +243,11 @@ object ReferenceMatcher {
       case AnyUppercaseLetter => if (unicode) variants(char, flags).exists(_.isUpper) else in(upper)
       case AnyWhitespace => in(if (unicode) whitespace ++ "\u0085\u00A0\u2028\u2029" else whitespace)
       case AnyFrom(chars) => in(chars.toSeq)
+      case AnyBetween(first, last) => in(first to last)
+      case Union(classes) => classes.exists(contains(_, char, flags))
+      case Intersection(left, right) => contains(left, char, flags) && contains(right, char, flags)
       case AnyButDigit | AnyButWordChar | AnyButLetter | AnyButLowercaseLetter | AnyButUppercaseLetter |
-          AnyButWhitespace | AnyButFrom(_) =>
+          AnyButWhitespace | AnyButFrom(_) | AnyButBetween(_, _) | Negated(_) =>
         !contains(characterClass.negate, char, flags)
     }
   }

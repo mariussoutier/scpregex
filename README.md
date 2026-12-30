@@ -62,6 +62,11 @@ val matches = emailPattern.findAllIn(text)
 | | `[a-zA-Z]` or `\p{Alpha}` | `AnyLetter` | Any letter |
 | | `[abc]` | `AnyFrom("abc")` | Character set |
 | | `[^abc]` | `AnyButFrom("abc")` | Negated set |
+| | `[a-f]` | `AnyBetween('a', 'f')` | Character range |
+| | `[^a-f]` | `AnyButBetween('a', 'f')` | Negated range |
+| | `[\d[a-f]]` | `AnyDigit \| AnyBetween('a', 'f')` | Union |
+| | `[\w&&\D]` | `AnyWordChar.and(AnyButDigit)` | Intersection |
+| | `[\w&&[^abc]]` | `AnyWordChar.except(AnyFrom("abc"))` | Difference |
 | **Quantifiers** | `?` | `.optional` | 0 or 1 |
 | | `+` | `.oneOrMore` | 1 or more |
 | | `*` | `.zeroOrMore` | 0 or more |
@@ -103,15 +108,25 @@ The library provides classes that correspond to standard regex tokens. All core 
 | `AnyUppercaseLetter` | `\p{Upper}` | Any uppercase ASCII letter |
 | `AnyWhitespace` | `\s` | Any whitespace character |
 | `AnyFrom("abc")` | `[abc]` | Any character from the provided string |
+| `AnyBetween('a', 'f')` | `[a-f]` | Any character from the first to the last one, including both |
 | `Any` | `.` | Any character (except newline) |
 
 All of them except `Any` have a negated version (e.g., `AnyButDigit`, `AnyButWhitespace`), also available as `.negate`.
 
 The predefined classes only cover ASCII. Add `.unicodeCharClass` to include all of Unicode: `AnyLetter.unicodeCharClass` matches `ü`.
 
+Combine character classes to define your own. The result is a character class again, so you can combine or negate it further:
+
+```scala
+val hexDigit = AnyDigit | AnyBetween('a', 'f') | AnyBetween('A', 'F')
+val noHexDigit = hexDigit.negate
+val consonant = AnyLetter.except(AnyFrom("aeiouAEIOU"))
+val nonDigitWordChar = AnyWordChar.and(AnyButDigit)
+```
+
 A choice between character classes is merged into a single class: `AnyLetter | AnyDigit` becomes `[\p{Alpha}\d]`. This keeps repetitions such as `(AnyLetter | AnyDigit).oneOrMore` safe on long input.
 
-`CharacterClass` is sealed, because merging only works if a class keeps its meaning inside `[...]`. The compiler can't check that for custom classes, and a violation would silently match the wrong text. For your own classes, use `AnyFrom("abc")` or `Pregex.raw("[a-f]")`.
+`CharacterClass` is sealed, because merging only works if a class keeps its meaning inside `[...]`. The compiler can't check that for custom classes, and a violation would silently match the wrong text. For anything that the operations above don't cover, use a raw pattern such as `Pregex.raw("\\p{Sc}")`.
 
 #### Quantifiers
 
@@ -131,7 +146,7 @@ Negative numbers, and a minimum greater than the maximum, throw an `IllegalArgum
 >
 > - Limit the input length if it is untrusted. `Try` and `NonFatal` don't catch a `StackOverflowError`.
 > - Make the outer quantifier possessive if the pattern doesn't rely on backtracking: `(Pregex("ab") | AnyDigit).oneOrMore.possessive`. It never gives a repetition back, so `(Pregex("ab") | AnyDigit).oneOrMore.possessive + "ab"` never matches. `.atomic` doesn't prevent the overflow.
-> - Choices that only consist of character classes are not affected. Raw patterns are not merged, so prefer `Pregex.raw("[a-f0-9]")` to `Pregex.raw("[a-f]") | AnyDigit`.
+> - Choices that only consist of character classes are not affected. Raw patterns are not merged, so prefer `AnyBetween('a', 'f') | AnyDigit` to `Pregex.raw("[a-f]") | AnyDigit`.
 
 Quantifiers are greedy by default. Change that directly after the quantifier:
 
@@ -219,7 +234,7 @@ With an empty branch, `findAllIn` also returns empty matches: `(Pregex("cat") | 
 
 ### Matching Methods
 
-The `Pregex` trait provides several methods for interacting with text:
+The `Pregex` class provides several methods for interacting with text:
 
 - `findAllIn(text: String): List[String]`: Returns all matches in the text.
 - `findCapturesIn(text: String): List[List[Option[String]]]`: Returns all captured groups for each match.
