@@ -104,7 +104,7 @@ object Essentials {
   /**
    * Matches an ISO 8601 date (YYYY-MM-DD) with a month from 01 to 12 and a day from 01 to 31.
    *
-   * The length of the month is not checked, so `2026-02-30` matches. Use `java.time.LocalDate.parse` to validate dates.
+   * The length of the month is not checked, so `2026-02-30` matches. Use `.as[LocalDate]` to validate dates.
    */
   def Date(isExtensible: Boolean = false): Pregex = {
     val oneToNine = AnyBetween('1', '9')

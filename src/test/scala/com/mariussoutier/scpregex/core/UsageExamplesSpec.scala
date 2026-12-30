@@ -1,9 +1,13 @@
 package com.mariussoutier.scpregex.core
 
+import com.mariussoutier.scpregex.meta.Essentials
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import java.time.LocalDate
+
 class UsageExamplesSpec extends AnyFlatSpec with Matchers {
+  import UsageExamplesSpec._
 
   "Email validation" should "be constructible using Pregex" in {
     val user = (AnyLetter | AnyDigit | AnyFrom("._%+-")).oneOrMore
@@ -82,4 +86,62 @@ class UsageExamplesSpec extends AnyFlatSpec with Matchers {
     pattern.matches("123") shouldBe true
     pattern.matches("1234") shouldBe false
   }
+
+  // The types are only written out to show what each step returns, the compiler infers them
+
+  "Typed matches" should "convert captured groups to a tuple" in {
+    val number: Pregex = AnyDigit.oneOrMore
+    val pattern: Pregex = Pregex("(") + number.capture + ", " + number.capture + ")"
+    val point: TypedPregex[(Int, Int)] = pattern.as[(Int, Int)]
+
+    val first: Option[Either[DecodeError, (Int, Int)]] = point.findIn("from (1, 2) to (3, 4)")
+    first shouldBe Some(Right((1, 2)))
+
+    val all: List[Either[DecodeError, (Int, Int)]] = point.findAllIn("from (1, 2) to (3, 4)")
+    all shouldBe List(Right((1, 2)), Right((3, 4)))
+
+    val sum: Int = "(1, 2)" match {
+      case point((x, y)) => x + y
+      case _ => 0
+    }
+    sum shouldBe 3
+  }
+
+  it should "separate errors from values" in {
+    val number: TypedPregex[Int] = AnyDigit.oneOrMore.as[Int]
+
+    val (errors: List[DecodeError], values: List[Int]) = number.findAllIn("1 99999999999 3").partitionMap(identity)
+    errors shouldBe List(DecodeError(0, "'99999999999' is not a valid Int"))
+    values shouldBe List(1, 3)
+  }
+
+  it should "return an Option for a group that can be missing" in {
+    val port: Pregex = (Pregex(":") + AnyDigit.oneOrMore.capture).optional
+    val server: TypedPregex[(String, Option[Int])] = (AnyLetter.oneOrMore.capture + port).as[(String, Option[Int])]
+
+    server.findAllIn("localhost:8080 backup") shouldBe
+      List(Right(("localhost", Some(8080))), Right(("backup", None)))
+  }
+
+  it should "validate dates" in {
+    val date: TypedPregex[LocalDate] = Essentials.Date().as[LocalDate]
+
+    date.findIn("2026-02-28") shouldBe Some(Right(LocalDate.of(2026, 2, 28)))
+    date.findIn("2026-02-30") shouldBe Some(Left(DecodeError(0, "'2026-02-30' is not a valid LocalDate")))
+  }
+
+  it should "convert to a case class" in {
+    implicit val priceDecoder: MatchDecoder[Price] =
+      MatchDecoder[(BigDecimal, String)].map { case (amount, currency) => Price(amount, currency) }
+
+    val amount = AnyDigit.oneOrMore + "." + AnyDigit.exactly(2)
+    val currency = AnyUppercaseLetter.exactly(3)
+    val price: TypedPregex[Price] = (amount.capture + " " + currency.capture).as[Price]
+
+    price.findIn("Total: 19.99 EUR") shouldBe Some(Right(Price(BigDecimal("19.99"), "EUR")))
+  }
+}
+
+object UsageExamplesSpec {
+  final case class Price(amount: BigDecimal, currency: String)
 }
