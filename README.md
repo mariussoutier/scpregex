@@ -178,6 +178,7 @@ Pregex("a").precededBy(Pregex("x") + AnyDigit.atLeastAtMost(1, 20)) // (?<=\Qx\E
 > - Without a limit, Java usually throws a `PatternSyntaxException` when the pattern is first used. But it **silently misses matches** in some cases, such as `AnyDigit.oneOrMore + "x" + AnyDigit.oneOrMore` or `(AnyDigit.oneOrMore + "x") | "y"`.
 > - You don't need repetitions at the start: `precededBy(AnyDigit)` finds the same matches as `precededBy(AnyDigit.oneOrMore)`, and is much faster on long text.
 > - Java also rejects backreferences, and most repetitions of an alternation or of a part of variable length, such as `Pregex("x") + (Pregex("ab") | "c").atMost(3)`. Match the text before with a normal pattern instead, and capture the part you need.
+> - Java counts an emoji, or any other character above `U+FFFF`, as two characters. If a character class or `Any` has to match one, `precededBy` can miss matches and `notPrecededBy` can find wrong ones. Add an emoji that is repeated zero times to avoid this: `precededBy(Pregex("x") + Any + Pregex("😀").exactly(0))`.
 
 #### Groups
 

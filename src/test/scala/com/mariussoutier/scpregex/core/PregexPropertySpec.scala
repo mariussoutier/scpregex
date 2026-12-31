@@ -41,6 +41,21 @@ class PregexPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckDriven
     }
   }
 
+  "A lookbehind" should "match the same texts as the reference matcher, also with limited repetitions" in {
+    val input = for {
+      assertion <- lookbehind
+      p <- Gen.oneOf(Any, AnyWordChar, Pregex("a"))
+      pattern <- Gen.oneOf(p.precededBy(assertion), p.notPrecededBy(assertion))
+      before <- Gen.oneOf(textFor(assertion), text(5))
+      after <- text(2)
+    } yield (pattern, before + after)
+    forAll(input, minSuccessful(20000)) { case (p, t) =>
+      withClue(s"regex: ${p.regex}\n") {
+        p.findAllIn(t) shouldBe ReferenceMatcher.findAll(p, t).map(_.text)
+      }
+    }
+  }
+
   "The generated texts" should "contain enough matches and mismatches to be meaningful" in {
     val results = Gen.listOfN(2000, patternAndText).sample.toList.flatten
       .map { case (p, t) => ReferenceMatcher.matches(p, t) }

@@ -70,8 +70,23 @@ object PregexGenerators {
     pattern <- Gen.oneOf(end + lineBreak, Pregex(lineBreak) + MatchStart, end + lineBreak + MatchStart)
   } yield pattern
 
-  /** Java requires a maximum length for lookbehinds, so their assertions have no unlimited quantifiers. */
-  private val lookbehind: Gen[Pregex] = Gen.oneOf(leaf, Gen.zip(leaf, leaf).map { case (a, b) => a | b })
+  /**
+   * Assertions for a lookbehind.
+   *
+   * Java requires a maximum length for them, so they have no unlimited quantifiers. It also rejects most repetitions of
+   * an alternation, so only single characters and literals are repeated.
+   */
+  val lookbehind: Gen[Pregex] = {
+    val repeated = for {
+      p <- Gen.oneOf(characterClass, Gen.oneOf("a", "ab", "1b").map(Pregex(_)), Gen.const(Any))
+      n <- Gen.choose(0, 2)
+      m <- Gen.choose(n, 3)
+      quantifier <- Gen.oneOf(p.optional, p.exactly(n), p.atMost(m), p.atLeastAtMost(n, m))
+    } yield quantifier
+    val part = Gen.oneOf(leaf, repeated)
+    val sequence = Gen.zip(part, part).map { case (a, b) => a + b }
+    Gen.oneOf(part, sequence, Gen.zip(sequence, part).map { case (a, b) => a | b })
+  }
 
   def pattern(depth: Int): Gen[Pregex] = pattern(depth, withCaptures = true)
 
