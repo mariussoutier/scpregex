@@ -10,7 +10,6 @@ Ideas for later, and decisions against a feature with their reasons. Finished wo
   - A macro that rewrites `":" + pattern`. It needs separate implementations for Scala 2.13 and 3.
   - A better error message with `inline` and `compiletime.error`, which only works in Scala 3.
   - Accepting only literals in the methods with a `String` parameter.
-- **Searching with boundaries in `Essentials`**: Patterns match either the whole text or, with `isExtensible = true`, any part of it, so `IPv4` finds `192.168.1.25` in `192.168.1.256`. `WordBoundary` isn't enough, because `1.1.1.1.1` still contains `1.1.1.1`. Each format needs its own boundaries. Open question: a new parameter or a separate method.
 - **Named captures**: Return the captured groups by name. Currently, `findCapturesIn` and `as` only use the order of the groups, and names need `toRegex`.
 - **Integer ranges**: A pattern for the numbers from 1 to 65535, for example. It could replace the handwritten patterns for ports and the parts of an IP address in `Essentials`.
 - **Unicode scripts as character classes**: `Pregex.raw("\\p{IsGreek}")` is not a `CharacterClass`, so it can't be negated, and `(Pregex.raw("\\p{IsGreek}") | AnyDigit).oneOrMore` overflows the stack on long text. One class for Java's `UnicodeScript` would cover all scripts.

@@ -304,7 +304,7 @@ val (errors, points) = all.partitionMap(identity) // List[DecodeError], List[(In
 This also validates what a regex can't:
 
 ```scala
-Essentials.Date(isExtensible = true).as[LocalDate].findAllIn("2026-02-28, 2026-02-30")
+Essentials.Date().as[LocalDate].findAllIn("2026-02-28, 2026-02-30")
 // List(Right(2026-02-28), Left(DecodeError(0, "'2026-02-30' is not a valid LocalDate")))
 ```
 
@@ -453,13 +453,23 @@ The library includes some pre-defined patterns in `com.mariussoutier.scpregex.me
 - `Uuid()`: A UUID.
 - and more to come...
 
-By default, the whole input has to match, even with `.multiline`. Use `isExtensible = true` to combine a pattern with others or to find it within a text. You then need to add the boundaries yourself, for example to match line by line:
+Use `matches` to validate a value, and `findIn` or `findAllIn` to search within a text. A search doesn't return parts of longer values:
 
 ```scala
-(MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.findAllIn(text)
+Essentials.IPv4().matches("from 10.0.0.1.")   // false
+Essentials.IPv4().findAllIn("from 10.0.0.1.") // List("10.0.0.1")
+Essentials.IPv4().findAllIn("192.168.1.256")  // List()
+
+// Only values on their own line
+(MatchStart + Essentials.Date() + MatchEnd).multiline.findAllIn(text)
 ```
 
-Without boundaries, an extensible pattern can match a part of an invalid value, such as `192.168.1.25` in `192.168.1.256`. An extensible `HttpUrl` with a path extends to the next whitespace, so it includes punctuation after the URL, such as the dot in `see https://google.com/docs.`
+With `isExtensible = true`, a pattern doesn't check what is next to it. Use this to combine it with other patterns that directly continue the value, such as `Essentials.Date(isExtensible = true) + AnyDigit`. On its own, it also finds parts of invalid values, such as `192.168.1.25` in `192.168.1.256`.
+
+> **Note:** When searching:
+>
+> - `HttpUrl` finds file names such as `build.sbt`, because the protocol is optional. A path extends to the next whitespace, so it includes punctuation after the URL, such as the dot in `see https://google.com/docs.`
+> - `HttpUrl` and `Email` find nothing directly after a letter of any language, such as in Chinese text without spaces. Otherwise, they would find `nchen.de` in `münchen.de`.
 
 ## For Coding Agents
 

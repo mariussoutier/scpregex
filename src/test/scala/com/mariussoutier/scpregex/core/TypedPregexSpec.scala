@@ -160,7 +160,7 @@ class TypedPregexSpec extends AnyFlatSpec with Matchers with ScalaCheckDrivenPro
   }
 
   it should "convert and validate the matches of Essentials" in {
-    Essentials.Date(isExtensible = true).as[LocalDate].findAllIn("2026-02-28, 2026-02-30") shouldBe
+    Essentials.Date().as[LocalDate].findAllIn("2026-02-28, 2026-02-30") shouldBe
       List(Right(LocalDate.of(2026, 2, 28)), Left(DecodeError(0, "'2026-02-30' is not a valid LocalDate")))
     Essentials.Time().as[LocalTime].findIn("23:59") shouldBe Some(Right(LocalTime.of(23, 59)))
     Essentials.Time(includeSeconds = true).as[LocalTime].findIn("23:59:01") shouldBe
