@@ -1,13 +1,21 @@
 package com.mariussoutier.scpregex.meta
 
 import com.mariussoutier.scpregex.StackSafety
-import com.mariussoutier.scpregex.core.{MatchEnd, MatchStart}
+import com.mariussoutier.scpregex.core._
+import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
 
 import scala.concurrent.duration._
 
-class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
+class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety with ScalaCheckDrivenPropertyChecks {
+
+  private def shouldFind(pattern: Pregex)(expected: (String, List[String])*): Unit =
+    expected.foreach { case (text, matches) => withClue(s"$text: ")(pattern.findAllIn(text) shouldBe matches) }
+
+  private def shouldFindNothing(pattern: Pregex)(texts: String*): Unit =
+    shouldFind(pattern)(texts.map(_ -> List.empty[String])*)
 
   "Essentials.IPv4" should "match valid IPv4 addresses" in {
     val ipv4 = Essentials.IPv4()
@@ -40,6 +48,25 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "find the whole address in a text if extensible" in {
     Essentials.IPv4(isExtensible = true).findIn("from 192.168.100.255 to") shouldBe Some("192.168.100.255")
+  }
+
+  it should "find addresses in a text, but not parts of longer values" in {
+    shouldFind(Essentials.IPv4())(
+      "from 10.0.0.1 to 10.0.0.2." -> List("10.0.0.1", "10.0.0.2"),
+      "http://10.0.0.1:80/, 10.0.0.0/8" -> List("10.0.0.1", "10.0.0.0"),
+      "10.0.0.1-10.0.0.9" -> List("10.0.0.1", "10.0.0.9"),
+      "ip_10.0.0.1" -> List("10.0.0.1"),
+      "\u662F10.0.0.1\u3002" -> List("10.0.0.1")
+    )
+    shouldFindNothing(Essentials.IPv4())(
+      "192.168.1.256",
+      "1256.0.0.1",
+      "1.1.1.1.1",
+      "v1.2.3.4",
+      "v.1.2.3.4",
+      "1.2.3.4a",
+      "1.0.0.127.in-addr.arpa"
+    )
   }
 
   "Essentials.HttpUrl" should "match valid HTTP/HTTPS URLs" in {
@@ -148,6 +175,32 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     }
   }
 
+  it should "find URLs in a text, but not parts of longer values" in {
+    shouldFind(Essentials.HttpUrl())(
+      "see google.com." -> List("google.com"),
+      "(https://x.com), www.google.com - or https://a.de/b?c#d for more" ->
+        List("https://x.com", "www.google.com", "https://a.de/b?c#d"),
+      "see https://google.com/docs." -> List("https://google.com/docs."),
+      "x.com:80, x.com: 80" -> List("x.com:80", "x.com")
+    )
+    shouldFindNothing(Essentials.HttpUrl())(
+      "john.doe@x.com",
+      "john@x.com",
+      "ftp://x.com",
+      "https://http://x.com",
+      "https://x.com:99999",
+      "https://x.com:080",
+      "m\u00FCnchen.de",
+      "x.com\u00FC",
+      "-x.com",
+      "_x.com",
+      ".x.com",
+      "x.com_",
+      "x.com-1",
+      "x.com.1"
+    )
+  }
+
   "Essentials.Email" should "match valid email addresses" in {
     val email = Essentials.Email()
     email.matches("test@example.com") shouldBe true
@@ -188,6 +241,7 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     // Takes well below a second. With an unlimited local part, it took more than 30 seconds.
     val deadline = 10.seconds.fromNow
     Essentials.Email(isExtensible = true).findIn("a" * 100000) shouldBe None
+    Essentials.Email().findIn("a" * 100000) shouldBe None
     deadline.hasTimeLeft() shouldBe true
   }
 
@@ -209,6 +263,30 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
 
   it should "reject very long input that is not an email address" in {
     stackSafe(Essentials.Email().matches("a" * 100000)) shouldBe false
+  }
+
+  it should "find addresses in a text, but not parts of longer values" in {
+    shouldFind(Essentials.Email())(
+      "Mail a@x.com." -> List("a@x.com"),
+      "<a@x.com>, 'b@y.org' or mailto:c@z.de" -> List("a@x.com", "b@y.org", "c@z.de"),
+      "from=a@x.com&to=b@y.org" -> List("a@x.com", "b@y.org"),
+      "a@x.com - b@y.org" -> List("a@x.com", "b@y.org")
+    )
+    shouldFindNothing(Essentials.Email())(
+      "o'brien@x.com",
+      "1!a@x.com",
+      "\u00FC#a@x.com",
+      "\u00FCa@x.com",
+      "\u00FC.a@x.com",
+      "a..b@x.com",
+      "a@b@x.com",
+      "a@x.com@b",
+      "a@x.com-b",
+      "a@x.com.1",
+      "a@x.com_",
+      "a@x.com\u00FC",
+      "a" * 65 + "@x.com"
+    )
   }
 
   "Essentials.HttpUrl and Essentials.Email" should "limit the top-level domain to 63 characters" in {
@@ -237,6 +315,23 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     hex.matches("#ggg") shouldBe false // invalid hex chars
   }
 
+  it should "find colors in a text, but not parts of longer values" in {
+    shouldFind(Essentials.HexColor())(
+      "color:#abc; background: #AABBCC." -> List("#abc", "#AABBCC"),
+      "#fff-#000" -> List("#fff", "#000")
+    )
+    shouldFindNothing(Essentials.HexColor())(
+      "#abcd",
+      "#1234567",
+      "#add-item",
+      "#abc_",
+      "&#123;",
+      "##abc",
+      "page#abc",
+      "page/#abc"
+    )
+  }
+
   "Essentials.Date" should "match valid dates" in {
     val date = Essentials.Date()
     date.matches("2024-03-21") shouldBe true
@@ -254,10 +349,20 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
   }
 
   it should "match line by line with explicit boundaries" in {
-    val lines = "2026-01-01\n2026-01-02"
-    Essentials.Date().multiline.findAllIn(lines) shouldBe empty
-    (MatchStart + Essentials.Date(isExtensible = true) + MatchEnd).multiline.findAllIn(lines) shouldBe
-      List("2026-01-01", "2026-01-02")
+    val lines = "2026-01-01\n2026-01-02\non 2026-01-03"
+    List(Essentials.Date(), Essentials.Date(isExtensible = true)).foreach { date =>
+      (MatchStart + date + MatchEnd).multiline.findAllIn(lines) shouldBe List("2026-01-01", "2026-01-02")
+    }
+  }
+
+  it should "find dates in a text, but not parts of longer values" in {
+    shouldFind(Essentials.Date())(
+      "from 2024-01-01 to 2024-01-02." -> List("2024-01-01", "2024-01-02"),
+      "2024-01-01T10:00" -> List("2024-01-01"),
+      "backup_2024-01-01.tar, log2024-01-02" -> List("2024-01-01", "2024-01-02"),
+      "2024-01-01/2024-02-01" -> List("2024-01-01", "2024-02-01")
+    )
+    shouldFindNothing(Essentials.Date())("2024-01-011", "12024-01-01", "2024-01-01-02", "1-2024-01-01")
   }
 
   it should "match every day of a year" in {
@@ -286,23 +391,68 @@ class EssentialsSpec extends AnyFlatSpec with Matchers with StackSafety {
     times.filterNot(Essentials.Time().matches) shouldBe empty
   }
 
+  it should "find times in a text, but not parts of longer values" in {
+    shouldFind(Essentials.Time())(
+      "at 10:30." -> List("10:30"),
+      "10:30-11:30" -> List("10:30", "11:30"),
+      "time:10:30, T11:30Z" -> List("10:30", "11:30")
+    )
+    shouldFindNothing(Essentials.Time())("10:30:45", "110:30", "10:301", "1:10:30")
+    shouldFind(Essentials.Time(includeSeconds = true))("at 10:30:45.123" -> List("10:30:45"))
+    shouldFindNothing(Essentials.Time(includeSeconds = true))("10:30:451", "10:30:45:1", "1:10:30:45")
+  }
+
   "Essentials.Uuid" should "match valid UUIDs" in {
     val uuid = Essentials.Uuid()
     uuid.matches("550e8400-e29b-41d4-a716-446655440000") shouldBe true
     uuid.matches("550e8400-e29b-41d4-a716-44665544000") shouldBe false
   }
 
-  "All essentials" should "not accept a trailing newline" in {
-    val examples = List(
-      Essentials.IPv4() -> "127.0.0.1",
-      Essentials.HttpUrl() -> "https://google.com",
-      Essentials.Email() -> "test@example.com",
-      Essentials.HexColor() -> "#abc",
-      Essentials.Date() -> "2024-03-21",
-      Essentials.Time() -> "12:34",
-      Essentials.Uuid() -> "550e8400-e29b-41d4-a716-446655440000"
-    )
-    examples.collect { case (p, text) if p.findIn(text).isEmpty => text } shouldBe empty
-    examples.collect { case (p, text) if p.findIn(text + "\n").isDefined => text } shouldBe empty
+  it should "find UUIDs in a text, but not parts of longer values" in {
+    val uuid = "550e8400-e29b-41d4-a716-446655440000"
+    shouldFind(Essentials.Uuid())(s"order-$uuid.txt, user_$uuid" -> List(uuid, uuid))
+    shouldFindNothing(Essentials.Uuid())(s"a$uuid", s"${uuid}0", s"x$uuid", s"${uuid}x")
+  }
+
+  /** The default and the extensible version of each pattern, with a valid value. */
+  private val examples: List[(Pregex, Pregex, String)] = List(
+    (Essentials.IPv4(), Essentials.IPv4(isExtensible = true), "127.0.0.1"),
+    (Essentials.HttpUrl(), Essentials.HttpUrl(isExtensible = true), "https://www.google.com"),
+    (Essentials.HttpUrl(), Essentials.HttpUrl(isExtensible = true), "google.com:8080/a.?b"),
+    (Essentials.Email(), Essentials.Email(isExtensible = true), "a.test@example.com"),
+    (Essentials.HexColor(), Essentials.HexColor(isExtensible = true), "#abc"),
+    (Essentials.HexColor(), Essentials.HexColor(isExtensible = true), "#AABBCC"),
+    (Essentials.Date(), Essentials.Date(isExtensible = true), "2024-03-21"),
+    (Essentials.Time(), Essentials.Time(isExtensible = true), "12:34"),
+    (Essentials.Time(includeSeconds = true), Essentials.Time(includeSeconds = true, isExtensible = true), "12:34:56"),
+    (Essentials.Uuid(), Essentials.Uuid(isExtensible = true), "550e8400-e29b-41d4-a716-446655440000")
+  )
+
+  "All essentials" should "not accept a trailing newline, but find the value before it" in {
+    examples.foreach { case (pattern, _, value) =>
+      pattern.matches(value) shouldBe true
+      pattern.matches(value + "\n") shouldBe false
+      pattern.findAllIn(value + "\n") shouldBe List(value)
+    }
+  }
+
+  it should "match the same values as an extensible pattern that has to match the whole input" in {
+    val char = Gen.oneOf("0129aAfz.-:/@#_ \n'!\u00FC\u662F".toSeq)
+    def changed(value: String): Gen[String] = for {
+      i <- Gen.choose(0, value.length)
+      removed <- Gen.choose(0, 1)
+      added <- Gen.stringOf(char).map(_.take(1))
+    } yield value.take(i) + added + value.drop(i + removed)
+    val input = for {
+      (pattern, extensible, value) <- Gen.oneOf(examples)
+      once <- changed(value)
+      text <- Gen.oneOf(Gen.const(once), changed(once))
+    } yield (pattern, InputStart + extensible + InputEnd, text)
+    forAll(input, minSuccessful(20000)) { case (pattern, wholeInput, text) =>
+      val isValid = wholeInput.findIn(text).isDefined
+      pattern.matches(text) shouldBe isValid
+      // A valid value is also found as a whole within a text
+      if (isValid) pattern.findAllIn(s"see $text for more") shouldBe List(text) else succeed
+    }
   }
 }

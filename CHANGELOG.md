@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An empty `Choice()` no longer matches anything. This matters if you build it from a list that can be empty.
 - `Essentials.Email` no longer matches addresses with more than 64 characters before the `@`, or with a dot at its start or end or next to another dot.
 - `Essentials.HttpUrl` no longer matches ports above 65535 or with leading zeros.
+- `Essentials` now also find values within a longer text. If you use `findIn`, `findAllIn`, `split` or `replace` to check the whole input, use `matches` instead.
 - `AnyLetter`, `AnyLowercaseLetter` and `AnyUppercaseLetter` now match all Unicode letters if `unicodeCharClass` is applied to them.
 
 ### Added
@@ -32,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **`getMatches` and `getCaptures` are now called `findAllIn` and `findCapturesIn`**, to match `findIn`. They work as before.
+- **`Essentials` find values within a text**: `Essentials.IPv4().findAllIn("from 10.0.0.1.")` now returns `10.0.0.1`. Previously the default patterns only matched the whole input, and with `isExtensible = true` they also find parts of invalid values, such as `192.168.1.25` in `192.168.1.256`. The default patterns now check the characters next to a match instead. `matches` and `isExtensible = true` work as before.
 - **`Pregex` can't be extended outside of the library**: It is now an abstract class with a private constructor. Previously a custom pattern such as `EUR|USD` without a group compiled, but changed its meaning when it was combined with others. Use `Pregex.raw("EUR|USD")`, which is grouped automatically.
 - **`Backreference` must refer to an existing group**: Otherwise, using the pattern throws an `IllegalArgumentException`. Previously `Backreference(2)` never matched if there was only one group, and `Backreference(11)` matched group 1 followed by the text `1`.
 - **An empty `Choice()` never matches**, like `AnyFrom("")`. Previously it matched the empty text, so `Pregex("id=") + Choice(words.map(Pregex(_))*)` matched `id=` everywhere if there were no words.
